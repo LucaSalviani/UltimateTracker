@@ -234,6 +234,8 @@ QWidget* SettingsDialog::pageGeneral()
     m_dateFormat->addItem(QStringLiteral("Escrita (lunes 26 de octubre)"));
     m_dateFormat->setCurrentIndex(m_db->setting("date_format", "numeric").toString() == QLatin1String("numeric") ? 0 : 1);
     m_dayStart = spin(0, 6, m_db->setting("day_start_hour", 4).toInt(), QStringLiteral(":00 h"), w);
+    m_pauseCap = spin(5, 240, m_db->setting("pause_cap_min", 30).toInt(), QStringLiteral(" min"), w);
+    m_pauseCap->setToolTip(QStringLiteral("Una pausa con el pomodoro en curso cuenta como recreo indebido hasta este tiempo; lo que pasa (te fuiste, se durmió la PC) pasa a horas inactivas."));
     m_sessionGap = spin(10, 240, m_db->setting("session_gap_min", 60).toInt(), QStringLiteral(" min"), w);   // Mejoras 5.1
 
     m_goalInput = new QComboBox(w);
@@ -271,6 +273,7 @@ QWidget* SettingsDialog::pageGeneral()
     times->addRow(QStringLiteral("El día empieza a las"), m_dayStart);
     times->addRow(QStringLiteral("Proponer el arranque de mañana desde las"), m_startOfferHour);
     times->addRow(QStringLiteral("Una pausa más larga corta la sesión"), m_sessionGap);
+    times->addRow(QStringLiteral("Una pausa cuenta como indebida hasta"), m_pauseCap);
     times->addRow(QStringLiteral("Comodines por semana"), m_jokers);
     m_monthMode = new QComboBox(w);
     m_monthMode->addItem(QStringLiteral("Mes del calendario"), "calendar");
@@ -877,6 +880,7 @@ void SettingsDialog::accept()
     m_db->setSetting("date_format", m_dateFormat->currentIndex() == 0 ? "numeric" : "long");
     m_db->setSetting("day_start_hour", m_dayStart->value());
     m_db->setSetting("session_gap_min", m_sessionGap->value());
+    m_db->setSetting("pause_cap_min", m_pauseCap->value());
     m_db->setSetting("goal_input", m_goalInput->currentData().toString());
     m_db->setSetting("goal_style", m_goalStyle->currentData().toString());
     m_db->setSetting("notepad_on", m_notepad->isChecked() ? 1 : 0);
@@ -998,6 +1002,7 @@ void SettingsDialog::resetSection(int page)
         pick(m_dateFormat, 0);
         m_dayStart->setValue(4);
         m_sessionGap->setValue(60);
+        m_pauseCap->setValue(30);
         pick(m_goalInput, 0);
         pick(m_goalRunning, 0);
         m_notepad->setChecked(true);

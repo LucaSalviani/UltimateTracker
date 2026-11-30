@@ -158,3 +158,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 <sub>Hecha en C++ y Qt, nativa para Windows. Si querés compilarla o modificarla, mirá la [guía de desarrollo](DESARROLLO.md).</sub>
 
 - **Novedades (beta 33):** el botón *↺ Reiniciar* está debajo del visor; el uso de apps viene prendido y separa los sitios dentro del navegador (YouTube, Instagram, etc.); la tarjeta *Estudio* muestra hoy, la semana y lo de ayer para superarlo; y «Me voy» solo propone el arranque de mañana de noche (Ajustes › General › *Proponer el arranque de mañana desde las*).
+
+- **Novedades (beta 34):** las pausas largas dejan de inflar las estadísticas: una pausa cuenta como *recreo indebido* hasta 30 minutos (se cambia en Ajustes › General) y el *tiempo muerto* hasta lo que dura «una pausa más larga corta la sesión»; lo que pase de ahí se cuenta como horas inactivas, también en lo ya guardado.

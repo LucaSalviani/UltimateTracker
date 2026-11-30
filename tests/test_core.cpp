@@ -205,6 +205,30 @@ private slots:
         QCOMPARE(appusage::titles(db, d, d, "chrome · Instagram").size(), 1);
     }
 
+    void longPausesAndDeadTimeAreCapped()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        const QDate d(2026, 11, 27);
+        db.insertInterval(IntervalKind::Pause, d, 1000, 47801);   // pausa olvidada toda la noche
+        db.insertInterval(IntervalKind::Pause, d, 60000, 300);    // pausa normal
+        db.insertInterval(IntervalKind::Undue, d, 70000, 9 * 3600);
+        db.insertInterval(IntervalKind::Break, d, 90000, 600);
+        qint64 pause = 0, undue = 0, brk = 0;
+        for (const Interval& i : db.intervalsBetween(d, d)) {
+            if (i.kind == IntervalKind::Pause) pause += i.seconds;
+            else if (i.kind == IntervalKind::Undue) undue += i.seconds;
+            else if (i.kind == IntervalKind::Break) brk += i.seconds;
+        }
+        QCOMPARE(pause, qint64(30 * 60 + 300));   // tope de 30 min + la corta
+        QCOMPARE(undue, qint64(60 * 60));         // tope = la pausa que corta la sesión (60 min)
+        QCOMPARE(brk, qint64(600));
+        db.setSetting("pause_cap_min", 10);
+        qint64 p2 = 0;
+        for (const Interval& i : db.intervalsBetween(d, d)) if (i.kind == IntervalKind::Pause) p2 += i.seconds;
+        QCOMPARE(p2, qint64(10 * 60 + 300));
+    }
+
     void startGoalMetAndLate()
     {
         Database db;

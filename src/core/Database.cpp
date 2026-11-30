@@ -769,6 +769,10 @@ QVector<Interval> Database::intervalsBetween(const QDate& from, const QDate& to)
     q.addBindValue(fmt::dayKey(from));
     q.addBindValue(fmt::dayKey(to));
     q.exec();
+    // Beta 34: una pausa o un tiempo muerto cuenta hasta un tope; lo que pasa (PC dormida, pausa olvidada) queda como inactivo.
+    // Se aplica al leer, así también corrige lo ya guardado.
+    const qint64 pauseCap = qint64(qMax(1, setting("pause_cap_min", 30).toInt())) * 60;
+    const qint64 undueCap = qint64(qMax(5, setting("session_gap_min", 60).toInt())) * 60;
     while (q.next()) {
         Interval i;
         i.id        = q.value(0).toLongLong();
@@ -776,6 +780,8 @@ QVector<Interval> Database::intervalsBetween(const QDate& from, const QDate& to)
         i.day       = fmt::fromDayKey(q.value(2).toString());
         i.startedAt = q.value(3).toLongLong();
         i.seconds   = q.value(4).toLongLong();
+        if (i.kind == IntervalKind::Pause) i.seconds = qMin(i.seconds, pauseCap);
+        else if (i.kind == IntervalKind::Undue) i.seconds = qMin(i.seconds, undueCap);
         out.append(i);
     }
     return out;

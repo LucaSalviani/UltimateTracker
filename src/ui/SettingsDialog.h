@@ -71,6 +71,7 @@ private:
     void reloadRoutine();
     void editRoutine(qint64 id);
     QSpinBox*  m_sessionGap;
+    QSpinBox*  m_pauseCap;
     QComboBox* m_goalInput;   // M17
     QComboBox* m_goalRunning; // B2-1
     QSpinBox* m_dailyPomos = nullptr;   // Mejoras 7.0
