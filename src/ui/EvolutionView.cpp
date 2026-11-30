@@ -175,7 +175,7 @@ QString EvolutionView::summaryHtml() const
 int EvolutionView::contentHeight(int) const
 {
     // pastillas + fichas + 4 tarjetas
-    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 4 * (kCardH + kGap) + 20);
+    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 4 * (kCardH + kGap) + 70 + 20);
 }
 
 void EvolutionView::card(QPainter& p, const QRectF& r, const QString& title, const QString& sentence) const
@@ -257,7 +257,7 @@ void EvolutionView::paintEvent(QPaintEvent*)
 
     paintRhythm(p, QRectF(L, y, W, kRhythmH)); y += kRhythmH + kGap;
     paintHours(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
-    paintBreakdown(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
+    paintBreakdown(p, QRectF(L, y, W, kCardH + 70)); y += kCardH + 70 + kGap;
     paintGoals(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     paintMood(p, QRectF(L, y, W, kCardH));
 }
@@ -613,6 +613,7 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
             Seg s{w.study / d, w.breaks / d, w.paused / d, w.undue / d, w.inactive / d, {}, w.monday == fmt::mondayOf(m_today)};
             s.tip = QStringLiteral("Semana del %1 (por día)\nEstudio %2 · recreos %3\nrecreo indebido %4 · tiempo muerto %5\ninactivo %6")
                         .arg(fmt::shortDate(w.monday), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
+            s.tip += QStringLiteral("\nCon actividad: %1 de 24 h").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
             v << s;
         }
     } else {
@@ -621,39 +622,41 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
             Seg s{double(d.study), double(d.breaks), double(d.paused), double(d.undue), double(d.inactive), {}, m_dates[i] == m_today};
             s.tip = QStringLiteral("%1%2\nEstudio %3 · recreos %4\nrecreo indebido %5 · tiempo muerto %6\ninactivo %7")
                         .arg(fmt::longDate(m_dates[i]), s.partial ? QStringLiteral(" (en curso)") : QString(), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
+            s.tip += QStringLiteral("\nCon actividad: %1 de 24 h").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
             v << s;
         }
     }
     const qint64 awake = tStudy + tBreaks + tPaused + tUndue;
     auto pc = [&](qint64 x) { return awake > 0 ? QStringLiteral("%1 %").arg(qRound(100.0 * x / awake)) : QStringLiteral("—"); };
     const QString sentence = awake > 0
-        ? QStringLiteral("De lo que estuviste en sesión: estudio %1 · recreos %2 · recreo indebido %3 · tiempo muerto %4. Inactivo: %5 por día.")
-              .arg(pc(tStudy), pc(tBreaks), pc(tPaused), pc(tUndue), fmtH(double(tInactive) / qMax(1, n)))
+        ? QStringLiteral("Con alguna actividad: %1 de 24 h por día (%2 % del día). De eso, estudio %3 · recreos %4 · recreo indebido %5 · tiempo muerto %6.")
+              .arg(fmtH(double(awake) / qMax(1, n)), QString::number(100.0 * awake / qMax<qint64>(1, awake + tInactive), 'f', 0), pc(tStudy), pc(tBreaks), pc(tPaused), pc(tUndue))
         : QStringLiteral("Sin datos en este período.");
-    card(p, r, weekly ? QStringLiteral("A dónde se fue el tiempo (promedio por día de cada semana)") : QStringLiteral("A dónde se fue el tiempo, día a día"), sentence);
+    card(p, r, weekly ? QStringLiteral("Las 24 h del día (promedio de cada semana)") : QStringLiteral("Las 24 h de cada día: a dónde se fue el tiempo"), sentence);
     const QRectF a = plotArea(r);
     const int m = int(v.size());
     if (m == 0 || awake <= 0) return;
-    double maxV = 3600;
-    for (const Seg& s : v) maxV = qMax(maxV, s.study + s.breaks + s.paused + s.undue);
+    const double maxV = 24 * 3600.0;   // el día entero: lo que no es actividad se ve como inactivo
     p.setFont(theme::uiFont(7.5));
-    for (int g = 0; g <= 3; ++g) {
+    for (int g = 0; g <= 3; ++g) {   // 0, 8, 16 y 24 h
         const double gy = a.bottom() - a.height() * g / 3.0;
         p.setPen(QPen(theme::line, 1));
         p.drawLine(QPointF(a.left(), gy), QPointF(a.right(), gy));
         p.setPen(theme::textFaint);
         p.drawText(QRectF(r.left() + 4, gy - 7, 36, 14), Qt::AlignRight | Qt::AlignVCenter, fmtH(maxV * g / 3.0));
     }
-    const QColor cols[4] = {theme::mix(theme::surface, ink(), 0.5), theme::mix(theme::surface, theme::breakAccent, 0.8),
-                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.75)};
+    const QColor cols[5] = {theme::mix(theme::surface, ink(), 0.5), theme::mix(theme::surface, theme::breakAccent, 0.8),
+                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.75),
+                            theme::mix(theme::surface, theme::textDim, 0.16)};
     const double slot = a.width() / m;
     const double bw = qMax(1.5, slot * 0.7);
     for (int i = 0; i < m; ++i) {
         const Seg& s = v[i];
-        const double parts[4] = {s.study, s.breaks, s.paused, s.undue};
+        const double rest = qMax(0.0, maxV - (s.study + s.breaks + s.paused + s.undue));   // inactivo: completa las 24 h
+        const double parts[5] = {s.study, s.breaks, s.paused, s.undue, s.partial && !weekly ? 0.0 : rest};
         double y = a.bottom();
         const double x = a.left() + i * slot + (slot - bw) / 2;
-        for (int k = 0; k < 4; ++k) {
+        for (int k = 0; k < 5; ++k) {
             const double h = a.height() * parts[k] / maxV;
             if (h <= 0) continue;
             QColor c = cols[k];
@@ -672,9 +675,9 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
     }
     // leyenda con los colores
     p.setFont(theme::uiFont(7.5));
-    const char* names[4] = {"estudio", "recreos", "recreo indebido", "tiempo muerto"};
+    const char* names[5] = {"estudio", "recreos", "recreo indebido", "tiempo muerto", "inactivo"};
     double lx = r.right() - 14;
-    for (int k = 3; k >= 0; --k) {
+    for (int k = 4; k >= 0; --k) {
         const QString t = QString::fromUtf8(names[k]);
         const double w = QFontMetricsF(p.font()).horizontalAdvance(t);
         lx -= w;
