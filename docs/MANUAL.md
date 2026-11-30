@@ -84,7 +84,7 @@
 - **Tres vistas de actividad** debajo de la grilla: *esta actividad*, *todo el día por actividad* y *todo el día junto* (sin separar).
 - **Personalizar las estadísticas** ahora está en el menú ⋯ cuando estás en Estadísticas: sacás tarjetas sueltas con la ✕, las volvés a poner con *＋ Tarjetas*, y la vista simple y la avanzada tienen cada una su diseño.
 - **Rutina en el calendario**: botón *Rutina* en semana y mes; click derecho en un día para agregar un evento (como Google Calendar).
-- **Libreta**: la aleta tiene dos solapas, *Diario* y *Libreta* (atajo `L`), con páginas permanentes, buscador, fijar, casillas y exportar.
+- **Libreta**: la aleta tiene dos solapas, *Diario* (atajo `D`, o el ícono de libreta de la barra) y *Libreta* (atajo `L`), con páginas permanentes, buscador, fijar, casillas y exportar.
 
 ### Novedades de la beta 9
 - **Personalizar las estadísticas** (⋯ → *Personalizar estadísticas*, dentro de Estadísticas): cada tarjeta y cada sección (Gráfico, Actividades) se **arrastra** para cambiarla de lugar y se **estira desde el borde derecho, el inferior o la esquina**, como una ventana, encajando en una grilla muy fina (pasos de 8 px; los puntos marcan cada 4 pasos). Cada tarjeta, incluidos el gráfico y las actividades, queda exactamente donde la soltás y con el margen que elijas: pegadas o con el hueco que quieras (podés dejar huecos o apilarlas todas en hilera, como los íconos de Android); si dos se pisan, la de abajo se corre. Al pasar el mouse por cualquier borde o esquina de una tarjeta, el cursor cambia a la flecha doble y se puede estirar desde ahí. Los bordes se pegan solos a los de las tarjetas vecinas cuando quedan cerca (a menos de unos 24 px); si querés un margen, soltá un poco más lejos. Al soltar, todo se acomoda con un pequeño rebote. La ✕ saca una tarjeta y *＋ Tarjetas* la devuelve; *Restablecer* vuelve a como venía; *Listo* termina. La vista simple y la avanzada guardan cada una su diseño.
@@ -117,6 +117,8 @@
 | **← →** | Día anterior / siguiente |
 | **T** | Volver a hoy |
 | **G** | Objetivo del día |
+| **D** | Anotador del día |
+| **L** | Libreta |
 | **S** | Estadísticas |
 | **M** | Mini reproductor |
 | **Ctrl + Z** | Deshacer lo último |
@@ -168,3 +170,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 39):** el informe completo trae el uso de programas (sección en el HTML y `programas.csv`; `dias.csv` suma el programa más usado de cada día); en Estadísticas › Evolución hay una tarjeta «Programas más usados». En el celu, «Repetir el de ayer» en el objetivo y el próximo pomodoro/fantasmas con el resto al final de la cola.
 
 - **Novedades (beta 40):** nueva tarjeta *Objetivo de hoy* (barra de progreso hacia el objetivo del día) y, en Personalizar estadísticas, el botón *Perfiles ▾* para guardar, cargar, actualizar y borrar diseños completos (tarjetas y posiciones de la vista simple y la avanzada).
+
+- **Novedades (beta 41):** en el panel del objetivo, *Guardar* y *Quitar* están arriba; al lado del título hay botones chicos *Anotador* y *Libreta*; «Repetir el de ayer» pasó a un link junto a «CUÁNTO». Además hay un ícono de libreta en la barra y la tecla **D** abren el anotador sin pasar por el objetivo.

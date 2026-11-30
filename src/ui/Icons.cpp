@@ -108,6 +108,14 @@ void draw(QPainter& p, Id id, const QColor& c)
         p.drawLine(QPointF(5, 12), QPointF(15, 12));
         p.drawPolyline(QPolygonF({{11, 8}, {15, 12}, {11, 16}}));
         break;
+    case Id::Notebook:        // libretita con anillas
+        p.drawRoundedRect(QRectF(6.5, 4.5, 12, 15), 2, 2);
+        p.drawLine(QPointF(9.5, 9.5), QPointF(15.5, 9.5));
+        p.drawLine(QPointF(9.5, 13), QPointF(15.5, 13));
+        p.drawLine(QPointF(4.5, 8), QPointF(8.5, 8));
+        p.drawLine(QPointF(4.5, 12), QPointF(8.5, 12));
+        p.drawLine(QPointF(4.5, 16), QPointF(8.5, 16));
+        break;
     case Id::Goal:            // diana
         p.drawEllipse(QPointF(12, 12), 7.5, 7.5);
         p.drawEllipse(QPointF(12, 12), 3.6, 3.6);

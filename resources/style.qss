@@ -347,6 +347,9 @@ QPushButton#GoalSave { background: @t1; color: @bg; border: none; border-radius:
 QPushButton#GoalSave:hover { background: @t0; }
 QPushButton#GoalRemove { background: transparent; color: @t3; border: 1px solid @s5; border-radius: 8px; padding: 7px 12px; }
 QPushButton#GoalRemove:hover { color: @t1; border-color: @s8; }
+#GoalMini { background: transparent; color: @t3; border: 1px solid @s5; border-radius: 6px; padding: 1px 7px; font-size: 11px; }
+#GoalMini:hover { color: @t1; border-color: @s8; }
+#GoalMini[on="true"] { color: @t0; background: @s4; border-color: @s8; }
 
 /* ---- Saludo al iniciar (M10) ---- */
 QLabel#GreetTitle { font-size: 15pt; font-weight: 600; color: @t1; }

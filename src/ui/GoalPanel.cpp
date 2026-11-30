@@ -22,6 +22,7 @@
 #include <QSpinBox>
 #include <QWheelEvent>
 #include <QStackedWidget>
+#include <QStyle>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -55,10 +56,30 @@ GoalPanel::GoalPanel(QWidget* parent)
     close->setToolTip(QStringLiteral("Cerrar (Esc)"));
     close->setCursor(Qt::PointingHandCursor);
     connect(close, &QToolButton::clicked, this, &GoalPanel::closeRequested);
+    title->setToolTip(QStringLiteral("Tip: desde la semana o el mes, click derecho en un día para planear su objetivo."));
+    // Accesos chicos al lado del título: el anotador del día y la libreta (sin tener que bajar hasta el diario).
+    m_diaryMini = new QToolButton(this);
+    m_diaryMini->setObjectName("GoalMini");
+    m_diaryMini->setText(QStringLiteral("Anotador"));
+    m_diaryMini->setToolTip(QStringLiteral("Abrir o cerrar el anotador del día"));
+    m_diaryMini->setCursor(Qt::PointingHandCursor);
+    connect(m_diaryMini, &QToolButton::clicked, this, &GoalPanel::notepadRequested);
+    m_bookMini = new QToolButton(this);
+    m_bookMini->setObjectName("GoalMini");
+    m_bookMini->setText(QStringLiteral("Libreta"));
+    m_bookMini->setToolTip(QStringLiteral("Abrir o cerrar la libreta (L)"));
+    m_bookMini->setCursor(Qt::PointingHandCursor);
+    connect(m_bookMini, &QToolButton::clicked, this, &GoalPanel::libretaRequested);
     auto* head = new QHBoxLayout;
     auto* titles = new QVBoxLayout;
     titles->setSpacing(0);
-    titles->addWidget(title);
+    auto* titleRow = new QHBoxLayout;
+    titleRow->setSpacing(6);
+    titleRow->addWidget(title);
+    titleRow->addWidget(m_diaryMini, 0, Qt::AlignVCenter);
+    titleRow->addWidget(m_bookMini, 0, Qt::AlignVCenter);
+    titleRow->addStretch();
+    titles->addLayout(titleRow);
     titles->addWidget(m_date);
     head->addLayout(titles, 1);
     head->addWidget(close, 0, Qt::AlignTop);
@@ -207,10 +228,6 @@ GoalPanel::GoalPanel(QWidget* parent)
     buttons->addStretch();
     buttons->addWidget(m_save);
 
-    auto* hint = new QLabel(QStringLiteral("Tip: desde la semana o el mes, click derecho en un día para planear su objetivo."), this);
-    hint->setProperty("dim", true);
-    hint->setWordWrap(true);
-
     // Todo va en un área con scroll: en la ventana chica no entra entero.
     auto* scroll = new QScrollArea(this);
     scroll->setObjectName("GoalScroll");
@@ -228,13 +245,16 @@ GoalPanel::GoalPanel(QWidget* parent)
     lay->setContentsMargins(16, 12, 12, 12);
     lay->setSpacing(6);
     lay->addLayout(head);
+    lay->addLayout(buttons);   // Guardar / Quitar arriba: con muchos pomodoros no hay que scrollear hasta el final
     lay->addSpacing(4);
     lay->addWidget(m_dayTitle);
     lay->addSpacing(6);
     showModePage(0);
-    lay->addWidget(caption(QStringLiteral("CUÁNTO"), this));
+    auto* howMuch = new QHBoxLayout;
+    howMuch->addWidget(caption(QStringLiteral("CUÁNTO"), this));
+    howMuch->addStretch();
     m_copyPrev = new QPushButton(this);
-    m_copyPrev->setObjectName("GoalRemove");   // mismo estilo discreto que «Quitar»
+    m_copyPrev->setObjectName("GoalMini");
     m_copyPrev->setCursor(Qt::PointingHandCursor);
     m_copyPrev->hide();
     connect(m_copyPrev, &QPushButton::clicked, this, [this] {
@@ -244,7 +264,8 @@ GoalPanel::GoalPanel(QWidget* parent)
         load(m_day, rule, m_dayTitle->text().trimmed(), m_pomoMin, m_isToday);   // lo muestra en el formulario…
         emit saveRequested(m_day, m_dayTitle->text().trimmed(), m_prevSpec, 0);  // …y lo guarda para este día
     });
-    lay->addWidget(m_copyPrev, 0, Qt::AlignLeft);
+    howMuch->addWidget(m_copyPrev);
+    lay->addLayout(howMuch);
     byTime->hide(); byPomos->hide();   // Mejoras 7.0: el estilo se elige en Ajustes; acá no hay selector
     lay->addWidget(m_modePages);
     lay->addWidget(m_preview);
@@ -260,8 +281,11 @@ GoalPanel::GoalPanel(QWidget* parent)
         tick->start();
     }
     lay->addSpacing(4);
-    lay->addWidget(caption(QStringLiteral("REPETIR"), this));
-    lay->addWidget(m_repeat);
+    auto* repRow = new QHBoxLayout;
+    repRow->setSpacing(10);
+    repRow->addWidget(caption(QStringLiteral("REPETIR"), this));
+    repRow->addWidget(m_repeat, 1);
+    lay->addLayout(repRow);
     lay->addWidget(m_daysRow);
     lay->addSpacing(4);
     lay->addWidget(m_status);
@@ -293,8 +317,6 @@ GoalPanel::GoalPanel(QWidget* parent)
     lay->addWidget(m_notepadBtn);
     setNotepadMode(false);
     lay->addStretch();
-    lay->addLayout(buttons);
-    lay->addWidget(hint);
 }
 
 void GoalPanel::setNotepadMode(bool on)
@@ -308,6 +330,8 @@ void GoalPanel::setNotepadMode(bool on)
 void GoalPanel::setNotepadOpen(bool open)
 {
     m_notepadBtn->setText(open ? QStringLiteral("Anotador  ◂") : QStringLiteral("Anotador  ▸"));
+    m_diaryMini->setProperty("on", open);
+    m_diaryMini->style()->unpolish(m_diaryMini); m_diaryMini->style()->polish(m_diaryMini);
 }
 
 void GoalPanel::setDiary(const QString& note, int mood)
@@ -394,7 +418,8 @@ void GoalPanel::setPreviousSpec(const QString& spec)
     m_copyPrev->setVisible(!spec.isEmpty());
     if (!spec.isEmpty()) {
         const QString what = spec.startsWith(QLatin1String("t:")) ? goals::formatDuration(spec.mid(2).toInt()) : goals::describe(spec);
-        m_copyPrev->setText(QStringLiteral("↺  Repetir %1 (%2)").arg(m_isToday ? QStringLiteral("el de ayer") : QStringLiteral("el del día anterior"), what));
+        m_copyPrev->setText(m_isToday ? QStringLiteral("↺ Repetir el de ayer") : QStringLiteral("↺ Repetir el anterior"));
+        m_copyPrev->setToolTip(QStringLiteral("Poner el objetivo del día anterior: %1").arg(what));
     }
 }
 

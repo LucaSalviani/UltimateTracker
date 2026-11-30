@@ -66,6 +66,7 @@ signals:
     void dayMoodChanged(const QDate& day, int mood);
     void closeRequested();
     void notepadRequested();
+    void libretaRequested();
 
 protected:
     bool eventFilter(QObject* obj, QEvent* e) override;
@@ -93,6 +94,8 @@ private:
     QLabel*         m_moodLabel = nullptr;
     QLabel*         m_diaryCaption = nullptr;
     QPushButton*    m_notepadBtn = nullptr;
+    QToolButton*    m_diaryMini = nullptr;   // «Anotador» chico, al lado del título
+    QToolButton*    m_bookMini = nullptr;    // «Libreta» chico
     QTimer*         m_noteTimer = nullptr;
     bool            m_noteDirty = false;
     QButtonGroup*   m_mode;

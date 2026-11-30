@@ -597,6 +597,7 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
         toast(QStringLiteral("Hoy todavía no hay pomodoros para anotar"));
     });
     key(QKeySequence(Qt::Key_L), [this] { toggleLibreta(); });
+    key(QKeySequence(Qt::Key_D), [this] { toggleDiary(); });
     key(QKeySequence(Qt::Key_S), [this] { showOverlay(m_overlay == Overlay::Stats ? Overlay::None : Overlay::Stats); });
     key(QKeySequence(Qt::Key_A), [this] { showOverlay(m_overlay == Overlay::Activities ? Overlay::None : Overlay::Activities); });
     key(QKeySequence(QStringLiteral("Ctrl+,")), [this] { openSettings(); });
@@ -689,6 +690,11 @@ QWidget* MainWindow::buildTitleBar()
         else openGoalPanel(m_grid->zoom() == GridWidget::Zoom::Day ? m_grid->anchor() : m_today);
     });
 
+    // Anotador del día y libreta, sin pasar por el objetivo: un click abre el anotador; el menú (⋯) tiene los dos.
+    auto* bookBtn = iconButton(bar, icons::Id::Notebook, QStringLiteral("Anotador del día (D) · Libreta (L)"));
+    bookBtn->setObjectName("TbNotes");
+    connect(bookBtn, &QToolButton::clicked, this, [this] { toggleDiary(); });
+
     auto* stats = iconButton(bar, icons::Id::Stats, QStringLiteral("Estadísticas"));
     stats->setObjectName("TbStats");
     connect(stats, &QToolButton::clicked, this, [this] {
@@ -758,6 +764,7 @@ QWidget* MainWindow::buildTitleBar()
         });
         menu->addSeparator();
 
+        menu->addAction(QStringLiteral("Anotador del día  (D)"), this, [this] { toggleDiary(); });
         menu->addAction(QStringLiteral("Libreta  (L)"), this, [this] { toggleLibreta(); });
         menu->addAction(QStringLiteral("Arranque de mañana…"), this, [this] { editStartGoal(m_today.addDays(1), false); });
         menu->addAction(QStringLiteral("Uso de apps…"), this, [this] {
@@ -805,6 +812,7 @@ QWidget* MainWindow::buildTitleBar()
     lay->addWidget(m_btnZoomOut);
     if (QToolButton* dev = buildDevButton(bar)) lay->addWidget(dev);
     lay->addWidget(goalBtn);
+    lay->addWidget(bookBtn);
     lay->addWidget(stats);
     lay->addWidget(menuBtn);
     lay->addSpacing(6);
@@ -2356,6 +2364,7 @@ void MainWindow::openGoalPanel(const QDate& day)
         connect(m_goalPanel, &GoalPanel::notepadRequested, this, [this] {
             if (m_notePadOpen) closeNotePad(); else { openNotePad(m_goalPanel->day()); m_notePad->showTab(0); m_notePad->focusNote(); }
         });
+        connect(m_goalPanel, &GoalPanel::libretaRequested, this, [this] { toggleLibreta(); });
         connect(m_goalPanel, &GoalPanel::dayTitleEdited, this, [this](const QDate& d, const QString& t) {
             m_db->setDayTitle(d, t);
             refreshBand();
@@ -2442,6 +2451,15 @@ void MainWindow::toggleLibreta()
     openNotePad(m_grid->anchor());
     m_notePad->showTab(1);
     m_notePad->focusCurrent();
+}
+
+// El anotador del día (solapa «Diario») sin pasar por el panel del objetivo.
+void MainWindow::toggleDiary()
+{
+    if (m_notePadOpen && m_notePad && m_notePad->tab() == 0) { closeNotePad(); return; }
+    openNotePad(m_goalPanel && m_goalPanel->isVisible() ? m_goalPanel->day() : m_grid->anchor());
+    m_notePad->showTab(0);
+    m_notePad->focusNote();
 }
 
 void MainWindow::closeNotePad(bool animate)
@@ -3136,6 +3154,8 @@ void MainWindow::showShortcuts()
         {QStringLiteral("Ctrl + −  /  Ctrl + +"), QStringLiteral("Día · semana · mes")},
         {QStringLiteral("G"), QStringLiteral("Objetivo del día")},
         {QStringLiteral("N"), QStringLiteral("Nota del último pomodoro")},
+        {QStringLiteral("D"), QStringLiteral("Anotador del día")},
+        {QStringLiteral("L"), QStringLiteral("Libreta")},
         {QStringLiteral("S"), QStringLiteral("Estadísticas")},
         {QStringLiteral("A"), QStringLiteral("Actividades")},
         {QStringLiteral("M"), QStringLiteral("Mini reproductor")},

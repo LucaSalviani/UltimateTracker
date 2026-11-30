@@ -11,6 +11,7 @@ enum class Id {
     Proportional, Stats, Menu, Pin, Dock, Minimize, Close, Folder, Back, AppLogo,
     Skip, Mute, FullScreen, ExitFullScreen, Goal,
     Export,   // M39
+    Notebook, // libreta / anotador
 };
 
 // Color que sigue al tema (se resuelve cada vez que se dibuja).
