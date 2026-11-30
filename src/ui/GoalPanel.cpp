@@ -491,11 +491,17 @@ void GoalPanel::refreshPreview()
               return (ids.isEmpty() ? kinds::general(m_tree) : kinds::common(m_tree, ids)).noun;
           }(), fmt::duration(int(withBreaks)))
         : QString();
-    m_summary->setText((p.timeMode
-        ? QStringLiteral("≈ %1 %2 de %3").arg(p.blocks.size()).arg(p.blocks.size() == 1 ? "pomodoro" : "pomodoros")
-              .arg(fmt::duration(m_pomoMin * 60))
-        : QStringLiteral("%1 %2 · %3").arg(p.blocks.size()).arg(p.blocks.size() == 1 ? "pomodoro" : "pomodoros")
-              .arg(fmt::duration(p.totalMin * 60))) + breaks);
+    // Por pomodoros con más de un bloque, «15 pomodoros · 7h30» repite lo que ya se ve en los cuadraditos y en
+    // «7h30 de estudio»: se saca y queda solo el renglón de estudio / recreos.
+    if (!p.timeMode && p.blocks.size() > 1) {
+        m_summary->setText(breaks.mid(1));   // sin el salto de línea del comienzo
+    } else {
+        m_summary->setText((p.timeMode
+            ? QStringLiteral("≈ %1 %2 de %3").arg(p.blocks.size()).arg(p.blocks.size() == 1 ? "pomodoro" : "pomodoros")
+                  .arg(fmt::duration(m_pomoMin * 60))
+            : QStringLiteral("%1 %2 · %3").arg(p.blocks.size()).arg(p.blocks.size() == 1 ? "pomodoro" : "pomodoros")
+                  .arg(fmt::duration(p.totalMin * 60))) + breaks);
+    }
     // Mejoras 7.0: solo informativo. Hoy: arrancás ahora y, con lo que falta (y un recreo entre bloque y bloque), terminás ≈ a tal hora.
     if (m_isToday && !done) {
         const QVector<int> rem = goals::remainingBlocks(p, fills);

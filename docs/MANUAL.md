@@ -176,3 +176,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 42):** el recreo guardado ya no se acumula: queda solo el del último recreo que saltaste, y se reinicia al tomar uno. El botón dice «Recreo guardado · Xm».
 
 - **Novedades (beta 43):** en el panel del objetivo, *Guardar* y *Quitar* están abajo (donde estaba «Anotador ▸», que se sacó); el anotador y la libreta se abren desde los botones chicos del título.
+
+- **Novedades (beta 44):** el panel del objetivo ya no repite «15 pomodoros · 7h30» arriba de «7h30 de estudio · con recreos»: entra más sin scroll.
