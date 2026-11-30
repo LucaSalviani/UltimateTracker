@@ -6,6 +6,7 @@
 #include "core/Format.h"
 #include "core/Insights.h"
 #include "core/Notebook.h"
+#include "core/AppUsage.h"
 #include "core/Routine.h"
 
 #include <QDir>
@@ -334,6 +335,29 @@ QString html(const Database& db, const QDateTime& now)
                  .arg(rows.isEmpty() ? QStringLiteral("<p class='dim'>Sin actividades con horas.</p>") : table({"Actividad", "Total (con subactividades)", "Directo", "Pomodoros", "% del total", ""}, rows));
     }
 
+    // Uso de programas (solo si se anotó algo)
+    if (appusage::any(db)) {
+        auto section = [&](const QDate& from, const QDate& to) {
+            const auto rows = appusage::byApp(db, from, to);
+            qint64 top = 1, tot = 0;
+            for (const auto& r : rows) { top = qMax(top, r.total()); tot += r.total(); }
+            QVector<QStringList> tr;
+            for (int i = 0; i < rows.size() && i < 20; ++i) {
+                const auto& r = rows[i];
+                tr << QStringList{esc(r.exe), dur(double(r.pomoSec)), dur(double(r.outSec)), dur(double(r.total())),
+                                  QStringLiteral("%1 %").arg(tot > 0 ? num(100.0 * r.total() / tot) : QStringLiteral("0")),
+                                  QStringLiteral("<div style='width:160px;display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface2)'><div style='background:var(--accent);width:%1%'></div><div style='background:var(--dim);opacity:.6;width:%2%'></div></div>")
+                                      .arg(100.0 * r.pomoSec / top, 0, 'f', 1).arg(100.0 * r.outSec / top, 0, 'f', 1)};
+            }
+            return rows.isEmpty() ? QStringLiteral("<p class='dim'>Sin datos en este período.</p>")
+                                  : table({"Programa", "Con un pomodoro", "Fuera de un pomodoro", "Total", "%", ""}, tr);
+        };
+        const QDate today = dayclock::logicalDate(now);
+        h += QStringLiteral("<section class='card'><h2>Uso de programas</h2><p class='lead'>Rojo: con un pomodoro corriendo · gris: fuera de un pomodoro. En los navegadores, por sitio (según el título de la pestaña).</p>"
+                            "<h3 style='font-size:12px;color:var(--dim)'>Últimos 30 días</h3>%1<details><summary>Todo el historial</summary>%2</details></section>")
+                 .arg(section(today.addDays(-29), today), section(QDate(2000, 1, 1), today));
+    }
+
     // Ánimo + diario
     {
         QVector<QPair<QDate, int>> pts;
@@ -404,15 +428,31 @@ QString daysCsv(const Database& db, const QDateTime& now)
     const auto daily = insights::daily(db, first, today, nullptr, now);
     auto m = [](qint64 s) { return QString::number(s / 60.0, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
     QString out = QString::fromUtf8("\xEF\xBB\xBF");
-    out += QStringLiteral("fecha;día;estudio (min);pomodoros;recreos (min);tiempo muerto (min);recreo indebido (min);inactivo (min);sesiones;ánimo (1-5);nota del día\r\n");
+    out += QStringLiteral("fecha;día;estudio (min);pomodoros;recreos (min);tiempo muerto (min);recreo indebido (min);inactivo (min);sesiones;ánimo (1-5);nota del día;programa más usado;uso de programas (min)\r\n");
+    QHash<QDate, QString> topApp;
+    QHash<QDate, qint64> appSec;
+    for (const auto& r : appusage::byDayApp(db, first, today)) {   // ya vienen de más a menos usado dentro de cada día
+        if (!topApp.contains(r.day)) topApp[r.day] = r.exe;
+        appSec[r.day] += r.pomoSec + r.outSec;
+    }
     for (QDate d = first; d <= today; d = d.addDays(1)) {
         const insights::DayStat s = daily.value(d);
         const auto dd = diaries.value(d);
         QStringList cells{d.toString(Qt::ISODate), QString::fromUtf8(kDay[d.dayOfWeek() - 1]), m(s.study), QString::number(s.pomos), m(s.breaks), m(s.undue), m(s.paused), m(s.inactive),
-                          QString::number(s.sessions), dd.mood ? QString::number(dd.mood) : QString(), dd.note};
+                          QString::number(s.sessions), dd.mood ? QString::number(dd.mood) : QString(), dd.note, topApp.value(d), appSec.contains(d) ? m(appSec.value(d)) : QString()};
         for (QString& c : cells) c = csvexport::escape(c);
         out += cells.join(QLatin1Char(';')) + QStringLiteral("\r\n");
     }
+    return out;
+}
+
+// Uso de programas: una fila por día y programa (en navegadores, por sitio), en minutos.
+QString appsCsv(const Database& db)
+{
+    auto m = [](qint64 s) { return QString::number(s / 60.0, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
+    QString out = QString::fromUtf8("\xEF\xBB\xBF") + QStringLiteral("fecha;programa;con un pomodoro (min);fuera de un pomodoro (min);total (min)\r\n");
+    for (const auto& r : appusage::byDayApp(db, QDate(2000, 1, 1), QDate(2100, 1, 1)))
+        out += r.day.toString(Qt::ISODate) + QLatin1Char(';') + csvexport::escape(r.exe) + QLatin1Char(';') + m(r.pomoSec) + QLatin1Char(';') + m(r.outSec) + QLatin1Char(';') + m(r.pomoSec + r.outSec) + QStringLiteral("\r\n");
     return out;
 }
 
@@ -443,7 +483,8 @@ QString writeAll(const Database& db, const QString& dir, const QDateTime& now)
     const QString pomos = csvexport::build(db.pomodorosBetween(QDate(2000, 1, 1), today), db.intervalsBetween(QDate(2000, 1, 1), today), tree, nullptr, true);
     QString book = QString::fromUtf8("\xEF\xBB\xBF") + notebook::exportText(notebook::pages(db));
     if (!put(QStringLiteral("informe.html"), html(db, now)) || !put(QStringLiteral("pomodoros.csv"), pomos) || !put(QStringLiteral("dias.csv"), daysCsv(db, now))
-        || !put(QStringLiteral("actividades.csv"), activitiesCsv(db)) || !put(QStringLiteral("libreta.txt"), book))
+        || !put(QStringLiteral("actividades.csv"), activitiesCsv(db)) || !put(QStringLiteral("libreta.txt"), book)
+        || (appusage::any(db) && !put(QStringLiteral("programas.csv"), appsCsv(db))))
         return QStringLiteral("No pude escribir los archivos en esa carpeta");
     return QString();
 }

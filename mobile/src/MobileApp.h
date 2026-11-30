@@ -122,6 +122,8 @@ public:
     // parts: [{count, minutes, folder}]; weekdays: 0 solo hoy, 127 todos los días, 31 lun–vie
     Q_INVOKABLE void saveGoal(bool timeMode, int totalMin, const QVariantList& parts, int weekdays);
     Q_INVOKABLE void removeGoal(bool fromTodayOn);
+    Q_INVOKABLE QString previousGoalText() const;   // «4×25m» del objetivo de ayer; vacío si no hubo
+    Q_INVOKABLE void repeatPreviousGoal();          // lo copia y guarda para hoy (solo hoy)
     Q_INVOKABLE QString describeParts(bool timeMode, int totalMin, const QVariantList& parts) const;
 
     // ---- Cuadraditos (tocar uno): nota, actividad, borrar

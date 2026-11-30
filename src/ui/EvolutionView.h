@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/AppUsage.h"
+
 #include "core/Database.h"
 #include "core/Insights.h"
 
@@ -48,6 +50,8 @@ private:
     QRectF plotArea(const QRectF& card) const;
     void paintHours(QPainter& p, const QRectF& r);
     void paintBreakdown(QPainter& p, const QRectF& r);
+    void paintApps(QPainter& p, const QRectF& r);
+    double appsHeight() const;
     void paintTimeline(QPainter& p, const QRectF& r);
     double breakdownHeight() const;
     void paintWeeklyBars(QPainter& p, const QRectF& r, const QString& title, const QString& sentence,
@@ -62,6 +66,8 @@ private:
     QSet<qint64> m_filterCopy;
     int m_range = 90;                 // días; 0 = todo
     QDate m_today, m_from;
+    QVector<appusage::Row> m_apps;     // uso de programas en la ventana (beta 39)
+    QHash<QDate, QString>  m_dayApps;  // por día: los 3 más usados, para el detalle
     QVector<QDate> m_dates;           // un día por entrada
     QVector<insights::DayStat> m_days;
     QVector<Week> m_weeks;

@@ -124,6 +124,16 @@ void EvolutionView::reload(Database* db, const QSet<qint64>* filter)
         m_rhythmDays = int(rf.daysTo(m_today)) + 1;
         m_rhythm = insights::rhythm(*db, rf, m_today, m_filter);
     }
+    m_apps = appusage::byApp(*db, m_from, m_today);
+    m_dayApps.clear();
+    {
+        QHash<QDate, int> cnt;
+        for (const auto& r : appusage::byDayApp(*db, m_from, m_today)) {   // dentro de cada día vienen de más a menos usado
+            if (cnt[r.day]++ >= 3) continue;
+            QString& t = m_dayApps[r.day];
+            t += (t.isEmpty() ? QString() : QStringLiteral(" · ")) + QStringLiteral("%1 %2").arg(r.exe, fmtH(double(r.pomoSec + r.outSec)));
+        }
+    }
     m_diary = db->dayDiaries(m_from, m_today);
     m_summary = summaryHtml();
     setMinimumHeight(contentHeight(width()));
@@ -175,7 +185,7 @@ QString EvolutionView::summaryHtml() const
 int EvolutionView::contentHeight(int) const
 {
     // pastillas + fichas + 4 tarjetas
-    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 3 * (kCardH + kGap) + int(breakdownHeight()) + kGap + 20);
+    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 3 * (kCardH + kGap) + int(breakdownHeight()) + kGap + 20 + int(appsHeight() > 0 ? appsHeight() + kGap : 0));
 }
 
 void EvolutionView::card(QPainter& p, const QRectF& r, const QString& title, const QString& sentence) const
@@ -259,6 +269,7 @@ void EvolutionView::paintEvent(QPaintEvent*)
     paintHours(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     if (m_days.size() <= 31) paintTimeline(p, QRectF(L, y, W, breakdownHeight())); else paintBreakdown(p, QRectF(L, y, W, breakdownHeight()));
     y += breakdownHeight() + kGap;
+    if (appsHeight() > 0) { paintApps(p, QRectF(L, y, W, appsHeight())); y += appsHeight() + kGap; }
     paintGoals(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     paintMood(p, QRectF(L, y, W, kCardH));
 }
@@ -600,6 +611,43 @@ void EvolutionView::paintHours(QPainter& p, const QRectF& r)
 
 // Beta 34: un solo gráfico para «a dónde se fue el tiempo»: por día (o por semana con ventanas largas), apilado en
 // estudio / recreos / recreo indebido (pausas) / tiempo muerto. Lo inactivo no se apila (taparía todo): va en la frase y el detalle.
+double EvolutionView::appsHeight() const
+{
+    return m_apps.isEmpty() ? 0.0 : 84.0 + qMin(8, int(m_apps.size())) * 22 + 8;
+}
+
+// Beta 39: los programas más usados de la ventana (en navegadores, por sitio): rojo = con un pomodoro corriendo, gris = fuera.
+void EvolutionView::paintApps(QPainter& p, const QRectF& r)
+{
+    qint64 tot = 0, pomo = 0, top = 1;
+    for (const auto& a : m_apps) { tot += a.total(); pomo += a.pomoSec; top = qMax(top, a.total()); }
+    card(p, r, QStringLiteral("Programas más usados"),
+         QStringLiteral("%1 en la PC · %2 con un pomodoro corriendo (%3 %). Rojo: durante un pomodoro · gris: fuera.")
+             .arg(fmtH(double(tot)), fmtH(double(pomo)), QString::number(tot > 0 ? qRound(100.0 * pomo / tot) : 0)));
+    const int n = qMin(8, int(m_apps.size()));
+    const double L = r.left() + 170, R = r.right() - 70, top0 = r.top() + 84, W = R - L;
+    for (int i = 0; i < n; ++i) {
+        const auto& a = m_apps[i];
+        const double y = top0 + i * 22;
+        p.setFont(theme::uiFont(8.5));
+        p.setPen(theme::textDim);
+        p.drawText(QRectF(r.left() + 12, y, 152, 20), Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(p.font()).elidedText(a.exe, Qt::ElideRight, 150));
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme::mix(theme::surface, theme::text, 0.05));
+        p.drawRoundedRect(QRectF(L, y + 5, W, 10), 3, 3);
+        const double wp = W * double(a.pomoSec) / top, wo = W * double(a.outSec) / top;
+        p.setBrush(theme::mix(theme::surface, ink(), 0.85));
+        if (wp > 0) p.drawRoundedRect(QRectF(L, y + 5, qMax(1.5, wp), 10), 3, 3);
+        p.setBrush(theme::mix(theme::surface, theme::textDim, 0.7));
+        if (wo > 0) p.drawRoundedRect(QRectF(L + wp, y + 5, qMax(1.5, wo), 10), 3, 3);
+        p.setFont(theme::uiFont(8.5));
+        p.setPen(theme::text);
+        p.drawText(QRectF(R + 8, y, 60, 20), Qt::AlignLeft | Qt::AlignVCenter, fmtH(double(a.total())));
+        m_zones.append({QRectF(r.left(), y, r.width(), 20),
+                        QStringLiteral("%1\nCon un pomodoro: %2\nFuera de un pomodoro: %3").arg(a.exe, fmtH(double(a.pomoSec)), fmtH(double(a.outSec))), QString()});
+    }
+}
+
 double EvolutionView::breakdownHeight() const
 {
     const int n = int(m_days.size());
@@ -668,7 +716,8 @@ void EvolutionView::paintTimeline(QPainter& p, const QRectF& r)
         m_zones.append({QRectF(r.left(), y, r.width(), rowH),
                         QStringLiteral("%1%2\nCon actividad: %3 (estudio %4 · recreos %5)\nrecreo indebido %6 · tiempo muerto %7 · inactivo %8")
                             .arg(fmt::longDate(d), today ? QStringLiteral(" (en curso)") : QString(), fmtH(double(act)), fmtH(double(m_days[i].study)), fmtH(double(m_days[i].breaks)),
-                                 fmtH(double(m_days[i].paused)), fmtH(double(m_days[i].undue)), fmtH(double(m_days[i].inactive))), QString()});
+                                 fmtH(double(m_days[i].paused)), fmtH(double(m_days[i].undue)), fmtH(double(m_days[i].inactive)))
+                            + (m_dayApps.contains(d) ? QStringLiteral("\nProgramas: ") + m_dayApps.value(d) : QString()), QString()});
     }
     // leyenda
     p.setFont(theme::uiFont(7.5));

@@ -57,6 +57,8 @@ void MobileApp::reloadGoal()
     const auto doneFills = goals::fillByActivity(parsed, studiedByFolder(pomos, false), m_tree);
     QVariantList blocks;
     int full = 0;
+    // Mejoras 7.0: lo estudiado de más se descuenta del final de la cola (igual que en la PC).
+    const QVector<int> rem = goals::remainingBlocks(parsed, fills);
     for (int i = 0; i < parsed.blocks.size(); ++i) {
         QVariantMap b;
         const qint64 f = parsed.folders.value(i);
@@ -65,6 +67,7 @@ void MobileApp::reloadGoal()
         b["color"] = f > 0 ? m_colors.value(f, QStringLiteral("#a8a8a8")) : QString();
         b["fill"] = fills.value(i);
         b["done"] = doneFills.value(i);
+        b["rest"] = rem.value(i);
         if (doneFills.value(i) >= 0.999) ++full;
         blocks.append(b);
     }
@@ -103,13 +106,15 @@ void MobileApp::preloadFromGoal()
     const auto parsed = goals::parse(r->spec, m_db->setting("work_min", 25).toInt());
     if (!parsed.ok || parsed.timeMode) return;
     const auto fills = goals::fillByActivity(parsed, studiedByFolder(m_db->pomodorosBetween(today, today), false), m_tree);
+    // Mejoras 7.0: el próximo pomodoro dura lo que dura el próximo cuadradito punteado.
+    const QVector<int> rem = goals::remainingBlocks(parsed, fills);
     int next = -1;
-    for (int i = 0; i < fills.size(); ++i)
-        if (fills[i] < 0.999 && parsed.folders.value(i) > 0 && m_tree.subtree(parsed.folders[i]).contains(m_session.folderId())) { next = i; break; }
+    for (int i = 0; i < rem.size(); ++i)
+        if (rem[i] >= 3 && parsed.folders.value(i) > 0 && m_tree.subtree(parsed.folders[i]).contains(m_session.folderId())) { next = i; break; }
     if (next < 0)
-        for (int i = 0; i < fills.size(); ++i) if (fills[i] < 0.999) { next = i; break; }
+        for (int i = 0; i < rem.size(); ++i) if (rem[i] >= 3) { next = i; break; }
     if (next < 0) return;
-    m_session.setWorkSec(parsed.blocks[next] * 60);
+    m_session.setWorkSec(rem[next] * 60);
     const qint64 f = parsed.folders.value(next);
     if (f > 0 && m_tree.contains(f) && !m_tree.subtree(f).contains(m_session.folderId()) && !m_session.switchWouldPark(f)) {
         m_session.setFolderId(f);
@@ -193,6 +198,24 @@ void MobileApp::saveGoal(bool timeMode, int totalMin, const QVariantList& parts,
     preloadFromGoal();
     bump();
     emit toast(QStringLiteral("Objetivo guardado"));
+}
+
+QString MobileApp::previousGoalText() const
+{
+    const auto r = goals::resolve(m_db->goals(), dayclock::today().addDays(-1));
+    if (!r || r->spec.isEmpty()) return {};
+    return r->spec.startsWith(QLatin1String("t:")) ? goals::formatDuration(r->spec.mid(2).toInt()) : goals::describe(r->spec);
+}
+
+void MobileApp::repeatPreviousGoal()
+{
+    const auto r = goals::resolve(m_db->goals(), dayclock::today().addDays(-1));
+    if (!r || r->spec.isEmpty()) return;
+    goals::save(*m_db, dayclock::today(), QString(), r->spec, 0);
+    reloadToday();
+    preloadFromGoal();
+    bump();
+    emit toast(QStringLiteral("Objetivo de ayer repetido"));
 }
 
 void MobileApp::removeGoal(bool fromTodayOn)

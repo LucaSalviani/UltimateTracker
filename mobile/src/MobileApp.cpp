@@ -230,12 +230,13 @@ void MobileApp::reloadToday()
         for (const QVariant& v : m_goal.value("blocks").toList()) {
             const QVariantMap b = v.toMap();
             ++i;
-            if (b.value("fill").toDouble() >= 0.999) continue;
+            const int rest = b.value("rest").toInt();
+            if (rest < 3) continue;   // lo que queda (la bolsa de minutos) en vez del bloque entero
             QVariantMap g;
             g["ghost"] = true;
             g["id"] = -i;
-            g["minutes"] = b.value("minutes");
-            g["fill"] = b.value("done");
+            g["minutes"] = rest;
+            g["fill"] = 0.0;
             g["color"] = b.value("color");
             g["running"] = false;
             g["number"] = 0;

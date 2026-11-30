@@ -229,6 +229,26 @@ private slots:
         QCOMPARE(p2, qint64(10 * 60 + 300));
     }
 
+    void reportIncludesAppUsage()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        const QDate d = dayclock::today();
+        appusage::add(db, d, "chrome", "Clase - YouTube - Google Chrome", true, 600);
+        appusage::add(db, d, "Code", "main.cpp", false, 300);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(report::writeAll(db, dir.path(), QDateTime::currentDateTime()).isEmpty());
+        QFile f(QDir(dir.path()).filePath("programas.csv"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QString csv = QString::fromUtf8(f.readAll());
+        QVERIFY(csv.contains("chrome · YouTube;10,0;0,0;10,0"));
+        QVERIFY(csv.contains("Code;0,0;5,0;5,0"));
+        QFile h(QDir(dir.path()).filePath("informe.html"));
+        QVERIFY(h.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(h.readAll()).contains("Uso de programas"));
+    }
+
     void startGoalMetAndLate()
     {
         Database db;

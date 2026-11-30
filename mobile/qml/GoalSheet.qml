@@ -16,6 +16,7 @@ Sheet {
     property int weekdays: 0
     property int pickFor: -1
     property int mood: 0
+    property string prevText: ""
 
     function load() {
         const d = ut.goalDraft()
@@ -24,6 +25,7 @@ Sheet {
         titleField.text = ut.dayTitle
         noteField.text = ut.dayNote()
         mood = ut.dayMood()
+        prevText = ut.previousGoalText()
     }
     onAboutToShow: load()
     onClosed: {
@@ -201,6 +203,13 @@ Sheet {
         wrapMode: Text.WordWrap
         color: Theme.faint; font.pixelSize: 12
         text: root.weekdays === 0 ? "Solo para hoy." : "Se repite desde hoy los días marcados. Los días anteriores no cambian."
+    }
+
+    Pill {
+        visible: root.prevText !== ""
+        Layout.fillWidth: true
+        text: "↺  Repetir el de ayer (" + root.prevText + ")"
+        onClicked: { ut.repeatPreviousGoal(); root.close() }
     }
 
     RowLayout {

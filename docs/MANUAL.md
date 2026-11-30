@@ -164,3 +164,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 35):** en Estadísticas › Evolución, los tres gráficos por semana se reemplazaron por uno solo, apilado por día, que muestra a dónde se fue el tiempo (estudio, recreos, recreo indebido, tiempo muerto). Pasá el mouse o hacé click en una barra para ver el detalle de ese día, incluido el tiempo inactivo.
 
 - **Novedades (beta 38):** en el panel del objetivo hay un botón *↺ Repetir el de ayer* que copia y guarda el objetivo del día anterior para el día que estás mirando.
+
+- **Novedades (beta 39):** el informe completo trae el uso de programas (sección en el HTML y `programas.csv`; `dias.csv` suma el programa más usado de cada día); en Estadísticas › Evolución hay una tarjeta «Programas más usados». En el celu, «Repetir el de ayer» en el objetivo y el próximo pomodoro/fantasmas con el resto al final de la cola.

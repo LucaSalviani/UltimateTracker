@@ -50,6 +50,29 @@ void add(Database& db, const QDate& day, const QString& exe, const QString& titl
     q.exec();
 }
 
+QVector<DayRow> byDayApp(const Database& db, const QDate& from, const QDate& to)
+{
+    QHash<QString, DayRow> acc;
+    QSqlQuery q(db.handle());
+    q.prepare("SELECT day, exe, title, SUM(CASE WHEN in_pomo = 1 THEN sec ELSE 0 END), SUM(CASE WHEN in_pomo = 0 THEN sec ELSE 0 END) "
+              "FROM app_usage WHERE day BETWEEN ? AND ? GROUP BY day, exe, title");
+    q.addBindValue(from.toString(Qt::ISODate));
+    q.addBindValue(to.toString(Qt::ISODate));
+    q.exec();
+    while (q.next()) {
+        const QString day = q.value(0).toString();
+        const QString lab = label(q.value(1).toString(), q.value(2).toString());
+        DayRow& r = acc[day + QLatin1Char('|') + lab];
+        r.day = QDate::fromString(day, Qt::ISODate);
+        r.exe = lab;
+        r.pomoSec += q.value(3).toLongLong();
+        r.outSec += q.value(4).toLongLong();
+    }
+    QVector<DayRow> out = acc.values().toVector();
+    std::sort(out.begin(), out.end(), [](const DayRow& a, const DayRow& b) { return a.day != b.day ? a.day < b.day : a.pomoSec + a.outSec > b.pomoSec + b.outSec; });
+    return out;
+}
+
 QVector<Row> byApp(const Database& db, const QDate& from, const QDate& to)
 {
     QHash<QString, Row> acc;

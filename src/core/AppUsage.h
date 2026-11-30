@@ -8,7 +8,7 @@
 
 // Mejoras 7.0: uso de programas en la PC. Cada tanto se anota qué ventana estaba al frente
 // (programa + título) y cuántos segundos, separando lo que pasó con un pomodoro corriendo de
-// lo que pasó fuera. Todo local (no se sincroniza ni se exporta a ningún lado), apagado por defecto.
+// lo que pasó fuera. Todo local (no se sincroniza), prendido por defecto; va al informe completo y al gráfico de Evolución.
 namespace appusage {
 
 constexpr int kIdleSec = 180;   // sin teclado ni mouse tanto tiempo = no cuenta
@@ -26,6 +26,8 @@ QString siteOf(const QString& title);                       // vacío = no se pu
 QString label(const QString& exe, const QString& title);    // exe, o «exe · sitio» en navegadores
 
 void add(Database& db, const QDate& day, const QString& exe, const QString& title, bool inPomodoro, qint64 sec);
+struct DayRow { QDate day; QString exe; qint64 pomoSec = 0, outSec = 0; };
+QVector<DayRow> byDayApp(const Database& db, const QDate& from, const QDate& to);                 // día × programa (informe y CSV)
 QVector<Row> byApp(const Database& db, const QDate& from, const QDate& to);                       // de más a menos
 QVector<QPair<QString, qint64>> titles(const Database& db, const QDate& from, const QDate& to, const QString& exe, int limit = 8);
 bool any(const Database& db);
