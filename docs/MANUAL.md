@@ -162,3 +162,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 34):** las pausas largas dejan de inflar las estadísticas: una pausa cuenta como *recreo indebido* hasta 30 minutos (se cambia en Ajustes › General) y el *tiempo muerto* hasta lo que dura «una pausa más larga corta la sesión»; lo que pase de ahí se cuenta como horas inactivas, también en lo ya guardado.
 
 - **Novedades (beta 35):** en Estadísticas › Evolución, los tres gráficos por semana se reemplazaron por uno solo, apilado por día, que muestra a dónde se fue el tiempo (estudio, recreos, recreo indebido, tiempo muerto). Pasá el mouse o hacé click en una barra para ver el detalle de ese día, incluido el tiempo inactivo.
+
+- **Novedades (beta 38):** en el panel del objetivo hay un botón *↺ Repetir el de ayer* que copia y guarda el objetivo del día anterior para el día que estás mirando.

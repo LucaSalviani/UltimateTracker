@@ -2396,6 +2396,7 @@ void MainWindow::openGoalPanel(const QDate& day)
     m_goalPanel->setBreakSec(goals::breakSecFor(*m_db, m_session->breakSec()), m_db->setting("goal_break_source", 0).toInt() == 1);
     m_goalPanel->load(day, goals::resolve(m_db->goals(), day), m_db->dayTitle(day),
                       m_db->setting("work_min", 25).toInt(), day == m_today);
+    { const auto prev = goals::resolve(m_db->goals(), day.addDays(-1)); m_goalPanel->setPreviousSpec(prev ? prev->spec : QString()); }
     { const auto dy = m_db->dayDiary(day); m_goalPanel->setDiary(dy.note, dy.mood); }
     m_goalPanel->setNotepadMode(m_db->setting("notepad_on", 1).toBool());
     if (m_notePadOpen) {

@@ -233,6 +233,18 @@ GoalPanel::GoalPanel(QWidget* parent)
     lay->addSpacing(6);
     showModePage(0);
     lay->addWidget(caption(QStringLiteral("CUÁNTO"), this));
+    m_copyPrev = new QPushButton(this);
+    m_copyPrev->setObjectName("GoalRemove");   // mismo estilo discreto que «Quitar»
+    m_copyPrev->setCursor(Qt::PointingHandCursor);
+    m_copyPrev->hide();
+    connect(m_copyPrev, &QPushButton::clicked, this, [this] {
+        if (m_prevSpec.isEmpty()) return;
+        GoalRule rule;
+        rule.spec = m_prevSpec;
+        load(m_day, rule, m_dayTitle->text().trimmed(), m_pomoMin, m_isToday);   // lo muestra en el formulario…
+        emit saveRequested(m_day, m_dayTitle->text().trimmed(), m_prevSpec, 0);  // …y lo guarda para este día
+    });
+    lay->addWidget(m_copyPrev, 0, Qt::AlignLeft);
     byTime->hide(); byPomos->hide();   // Mejoras 7.0: el estilo se elige en Ajustes; acá no hay selector
     lay->addWidget(m_modePages);
     lay->addWidget(m_preview);
@@ -374,6 +386,16 @@ void GoalPanel::setProgress(const Progress& p)
 {
     m_progress = p;
     refreshPreview();
+}
+
+void GoalPanel::setPreviousSpec(const QString& spec)
+{
+    m_prevSpec = spec;
+    m_copyPrev->setVisible(!spec.isEmpty());
+    if (!spec.isEmpty()) {
+        const QString what = spec.startsWith(QLatin1String("t:")) ? goals::formatDuration(spec.mid(2).toInt()) : goals::describe(spec);
+        m_copyPrev->setText(QStringLiteral("↺  Repetir %1 (%2)").arg(m_isToday ? QStringLiteral("el de ayer") : QStringLiteral("el del día anterior"), what));
+    }
 }
 
 void GoalPanel::setGoalStyle(const QString& style) { m_goalStyle = style == QLatin1String("time") ? style : QStringLiteral("pomodoros"); }
