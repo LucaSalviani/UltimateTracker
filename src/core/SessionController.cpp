@@ -559,6 +559,9 @@ void SessionController::addToInterval(qint64 ms)
         m_pendingIds.clear();
         openInterval(k);
     }
+    // Beta 34: la pausa con un pomodoro en curso deja de sumar al llegar al tope (30 min): lo que pasa (PC dormida, pausa
+    // olvidada) no cuenta como recreo indebido, y lo que se ve en vivo coincide con las estadísticas.
+    if (m_ivKind == IvKind::Pause) ms = qMin(ms, qMax<qint64>(0, qint64(qMax(1, m_db->setting("pause_cap_min", 30).toInt())) * 60000 - m_ivMs));
     m_ivMs += ms;
 }
 

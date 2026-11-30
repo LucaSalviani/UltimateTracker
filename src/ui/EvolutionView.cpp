@@ -174,8 +174,8 @@ QString EvolutionView::summaryHtml() const
 
 int EvolutionView::contentHeight(int) const
 {
-    // pastillas + fichas + 5 tarjetas
-    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 6 * (kCardH + kGap) + 20);
+    // pastillas + fichas + 4 tarjetas
+    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 4 * (kCardH + kGap) + 20);
 }
 
 void EvolutionView::card(QPainter& p, const QRectF& r, const QString& title, const QString& sentence) const
@@ -257,15 +257,7 @@ void EvolutionView::paintEvent(QPaintEvent*)
 
     paintRhythm(p, QRectF(L, y, W, kRhythmH)); y += kRhythmH + kGap;
     paintHours(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
-    paintWeeklyBars(p, QRectF(L, y, W, kCardH), QStringLiteral("Recreo indebido (pausas) por semana"), QString(),
-                    [](const Week& w) { return double(w.paused); }, [](double v) { return fmtH(v); },
-                    theme::squareFinal, QStringLiteral("indebido")); y += kCardH + kGap;
-    paintWeeklyBars(p, QRectF(L, y, W, kCardH), QStringLiteral("Tiempo muerto por semana"), QString(),
-                    [](const Week& w) { return double(w.undue); }, [](double v) { return fmtH(v); },
-                    theme::squareFinal.darker(140), QStringLiteral("tiempo muerto")); y += kCardH + kGap;
-    paintWeeklyBars(p, QRectF(L, y, W, kCardH), QStringLiteral("Horas inactivas por día (promedio de cada semana)"), QString(),
-                    [](const Week& w) { return w.days ? double(w.inactive) / w.days : 0.0; }, [](double v) { return QStringLiteral("%1 h").arg(v / 3600.0, 0, 'f', 1); },
-                    theme::mix(theme::surface, theme::text, 0.7), QStringLiteral("inactivo")); y += kCardH + kGap;
+    paintBreakdown(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     paintGoals(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     paintMood(p, QRectF(L, y, W, kCardH));
 }
@@ -605,6 +597,97 @@ void EvolutionView::paintHours(QPainter& p, const QRectF& r)
         p.drawText(a, Qt::AlignCenter, QStringLiteral("Sin horas en este período"));
 }
 
+// Beta 34: un solo gráfico para «a dónde se fue el tiempo»: por día (o por semana con ventanas largas), apilado en
+// estudio / recreos / recreo indebido (pausas) / tiempo muerto. Lo inactivo no se apila (taparía todo): va en la frase y el detalle.
+void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
+{
+    const int n = int(m_days.size());
+    const bool weekly = n > 100;
+    struct Seg { double study = 0, breaks = 0, paused = 0, undue = 0, inactive = 0; QString tip; bool partial = false; };
+    QVector<Seg> v;
+    qint64 tStudy = 0, tBreaks = 0, tPaused = 0, tUndue = 0, tInactive = 0;
+    for (int i = 0; i < n; ++i) { tStudy += m_days[i].study; tBreaks += m_days[i].breaks; tPaused += m_days[i].paused; tUndue += m_days[i].undue; tInactive += m_days[i].inactive; }
+    if (weekly) {
+        for (const Week& w : m_weeks) {
+            const double d = qMax(1, w.days);
+            Seg s{w.study / d, w.breaks / d, w.paused / d, w.undue / d, w.inactive / d, {}, w.monday == fmt::mondayOf(m_today)};
+            s.tip = QStringLiteral("Semana del %1 (por día)\nEstudio %2 · recreos %3\nrecreo indebido %4 · tiempo muerto %5\ninactivo %6")
+                        .arg(fmt::shortDate(w.monday), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
+            v << s;
+        }
+    } else {
+        for (int i = 0; i < n; ++i) {
+            const auto& d = m_days[i];
+            Seg s{double(d.study), double(d.breaks), double(d.paused), double(d.undue), double(d.inactive), {}, m_dates[i] == m_today};
+            s.tip = QStringLiteral("%1%2\nEstudio %3 · recreos %4\nrecreo indebido %5 · tiempo muerto %6\ninactivo %7")
+                        .arg(fmt::longDate(m_dates[i]), s.partial ? QStringLiteral(" (en curso)") : QString(), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
+            v << s;
+        }
+    }
+    const qint64 awake = tStudy + tBreaks + tPaused + tUndue;
+    auto pc = [&](qint64 x) { return awake > 0 ? QStringLiteral("%1 %").arg(qRound(100.0 * x / awake)) : QStringLiteral("—"); };
+    const QString sentence = awake > 0
+        ? QStringLiteral("De lo que estuviste en sesión: estudio %1 · recreos %2 · recreo indebido %3 · tiempo muerto %4. Inactivo: %5 por día.")
+              .arg(pc(tStudy), pc(tBreaks), pc(tPaused), pc(tUndue), fmtH(double(tInactive) / qMax(1, n)))
+        : QStringLiteral("Sin datos en este período.");
+    card(p, r, weekly ? QStringLiteral("A dónde se fue el tiempo (promedio por día de cada semana)") : QStringLiteral("A dónde se fue el tiempo, día a día"), sentence);
+    const QRectF a = plotArea(r);
+    const int m = int(v.size());
+    if (m == 0 || awake <= 0) return;
+    double maxV = 3600;
+    for (const Seg& s : v) maxV = qMax(maxV, s.study + s.breaks + s.paused + s.undue);
+    p.setFont(theme::uiFont(7.5));
+    for (int g = 0; g <= 3; ++g) {
+        const double gy = a.bottom() - a.height() * g / 3.0;
+        p.setPen(QPen(theme::line, 1));
+        p.drawLine(QPointF(a.left(), gy), QPointF(a.right(), gy));
+        p.setPen(theme::textFaint);
+        p.drawText(QRectF(r.left() + 4, gy - 7, 36, 14), Qt::AlignRight | Qt::AlignVCenter, fmtH(maxV * g / 3.0));
+    }
+    const QColor cols[4] = {theme::mix(theme::surface, ink(), 0.5), theme::mix(theme::surface, theme::breakAccent, 0.8),
+                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.75)};
+    const double slot = a.width() / m;
+    const double bw = qMax(1.5, slot * 0.7);
+    for (int i = 0; i < m; ++i) {
+        const Seg& s = v[i];
+        const double parts[4] = {s.study, s.breaks, s.paused, s.undue};
+        double y = a.bottom();
+        const double x = a.left() + i * slot + (slot - bw) / 2;
+        for (int k = 0; k < 4; ++k) {
+            const double h = a.height() * parts[k] / maxV;
+            if (h <= 0) continue;
+            QColor c = cols[k];
+            if (s.partial) c.setAlpha(150);
+            p.setPen(Qt::NoPen);
+            p.setBrush(c);
+            p.drawRect(QRectF(x, y - h, bw, h));
+            y -= h;
+        }
+        m_zones.append({QRectF(a.left() + i * slot, a.top(), slot, a.height()), s.tip, QString()});
+        if (!weekly && (m <= 15 || i % qMax(1, m / 10) == 0)) {
+            p.setFont(theme::uiFont(7));
+            p.setPen(theme::textFaint);
+            p.drawText(QRectF(a.left() + i * slot - 14, a.bottom() + 3, slot + 28, 12), Qt::AlignCenter, fmt::shortDate(m_dates[i]).section(' ', -2));
+        }
+    }
+    // leyenda con los colores
+    p.setFont(theme::uiFont(7.5));
+    const char* names[4] = {"estudio", "recreos", "recreo indebido", "tiempo muerto"};
+    double lx = r.right() - 14;
+    for (int k = 3; k >= 0; --k) {
+        const QString t = QString::fromUtf8(names[k]);
+        const double w = QFontMetricsF(p.font()).horizontalAdvance(t);
+        lx -= w;
+        p.setPen(theme::textDim);
+        p.drawText(QRectF(lx, r.top() + 8, w + 2, 14), Qt::AlignLeft | Qt::AlignVCenter, t);
+        lx -= 10;
+        p.setPen(Qt::NoPen);
+        p.setBrush(cols[k]);
+        p.drawRoundedRect(QRectF(lx, r.top() + 12, 7, 7), 1.5, 1.5);
+        lx -= 12;
+    }
+}
+
 void EvolutionView::paintWeeklyBars(QPainter& p, const QRectF& r, const QString& title, const QString&,
                                     const std::function<double(const Week&)>& value, const std::function<QString(double)>& label,
                                     const QColor& color, const QString&)
@@ -677,7 +760,7 @@ void EvolutionView::paintGoals(QPainter& p, const QRectF& r)
     int met = 0, withGoal = 0;
     for (const Week& w : ws) if (w.goalMin > 0 && w.monday < fmt::mondayOf(m_today)) { ++withGoal; if (w.study >= qint64(w.goalMin) * 60) ++met; }
     const QString sentence = withGoal > 0 ? QStringLiteral("Cumpliste la meta en %1 de %2 semanas con meta anotada.").arg(met).arg(withGoal)
-                                          : QStringLiteral("El historial de metas empieza a anotarse desde que actualizaste a esta versión.");
+                                          : QStringLiteral("Todavía no hay una semana completa con meta anotada.");
     card(p, r, QStringLiteral("Metas semanales y marcas"), sentence);
     const QRectF a = plotArea(r);
     const int m = int(ws.size());
