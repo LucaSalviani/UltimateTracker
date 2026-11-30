@@ -48,6 +48,8 @@ private:
     QRectF plotArea(const QRectF& card) const;
     void paintHours(QPainter& p, const QRectF& r);
     void paintBreakdown(QPainter& p, const QRectF& r);
+    void paintTimeline(QPainter& p, const QRectF& r);
+    double breakdownHeight() const;
     void paintWeeklyBars(QPainter& p, const QRectF& r, const QString& title, const QString& sentence,
                          const std::function<double(const Week&)>& value, const std::function<QString(double)>& label,
                          const QColor& ink, const QString& unit);

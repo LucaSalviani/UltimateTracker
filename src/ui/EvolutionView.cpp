@@ -175,7 +175,7 @@ QString EvolutionView::summaryHtml() const
 int EvolutionView::contentHeight(int) const
 {
     // pastillas + fichas + 4 tarjetas
-    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 4 * (kCardH + kGap) + 70 + 20);
+    return int(8 + 40 + kGranH + kProgH + kGap + kTilesH + kGap + kRhythmH + kGap + 3 * (kCardH + kGap) + int(breakdownHeight()) + kGap + 20);
 }
 
 void EvolutionView::card(QPainter& p, const QRectF& r, const QString& title, const QString& sentence) const
@@ -257,7 +257,8 @@ void EvolutionView::paintEvent(QPaintEvent*)
 
     paintRhythm(p, QRectF(L, y, W, kRhythmH)); y += kRhythmH + kGap;
     paintHours(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
-    paintBreakdown(p, QRectF(L, y, W, kCardH + 70)); y += kCardH + 70 + kGap;
+    if (m_days.size() <= 31) paintTimeline(p, QRectF(L, y, W, breakdownHeight())); else paintBreakdown(p, QRectF(L, y, W, breakdownHeight()));
+    y += breakdownHeight() + kGap;
     paintGoals(p, QRectF(L, y, W, kCardH)); y += kCardH + kGap;
     paintMood(p, QRectF(L, y, W, kCardH));
 }
@@ -599,6 +600,94 @@ void EvolutionView::paintHours(QPainter& p, const QRectF& r)
 
 // Beta 34: un solo gráfico para «a dónde se fue el tiempo»: por día (o por semana con ventanas largas), apilado en
 // estudio / recreos / recreo indebido (pausas) / tiempo muerto. Lo inactivo no se apila (taparía todo): va en la frase y el detalle.
+double EvolutionView::breakdownHeight() const
+{
+    const int n = int(m_days.size());
+    if (n > 0 && n <= 31) return 84 + n * (n <= 15 ? 20 : 15) + 22;
+    return kCardH + 70;
+}
+
+// Beta 37: línea de tiempo por día (ventanas de hasta 31 días): una fila por día, del inicio del día al siguiente; se pintan
+// los momentos reales de estudio / recreo / pausa / tiempo muerto. El vacío es el inactivo (y se ve cuándo dormís o no usás la PC).
+void EvolutionView::paintTimeline(QPainter& p, const QRectF& r)
+{
+    const int n = int(m_days.size());
+    qint64 tAct = 0, best = 0;
+    for (int i = 0; i < n; ++i) { const qint64 a = m_days[i].study + m_days[i].breaks + m_days[i].paused + m_days[i].undue; tAct += a; best = qMax(best, a); }
+    card(p, r, QStringLiteral("Cuándo hubo actividad, día a día"),
+         tAct > 0 ? QStringLiteral("Con alguna actividad: %1 por día · el día más largo, %2. Lo vacío es tiempo inactivo.").arg(fmtH(double(tAct) / n), fmtH(double(best)))
+                  : QStringLiteral("Sin datos en este período."));
+    const int startH = m_db->setting("day_start_hour", 4).toInt();
+    const double rowH = n <= 15 ? 20 : 15;
+    const double L = r.left() + 62, R = r.right() - 60, top = r.top() + 84, W = R - L;
+    // eje de horas
+    p.setFont(theme::uiFont(7.5));
+    for (int h = 0; h <= 24; h += 4) {
+        const double x = L + W * h / 24.0;
+        p.setPen(QPen(theme::line, 1));
+        p.drawLine(QPointF(x, top - 4), QPointF(x, top + n * rowH));
+        p.setPen(theme::textFaint);
+        p.drawText(QRectF(x - 20, top - 18, 40, 12), Qt::AlignCenter, QStringLiteral("%1").arg((startH + h) % 24));
+    }
+    // segmentos por día
+    struct Sg { qint64 a, b; int k; };
+    QHash<QDate, QVector<Sg>> segs;
+    for (const Pomodoro& po : m_db->pomodorosBetween(m_from, m_today)) {
+        if (po.studiedSec <= 0 || (m_filter && !m_filter->contains(po.folderId))) continue;
+        segs[po.day].append({po.startedAt, po.startedAt + po.studiedSec, 0});
+    }
+    for (const Interval& iv : m_db->intervalsBetween(m_from, m_today)) {
+        if (iv.seconds <= 0) continue;
+        const int k = iv.kind == IntervalKind::Break ? 1 : iv.kind == IntervalKind::Pause ? 2 : iv.kind == IntervalKind::Undue ? 3 : -1;
+        if (k > 0) segs[iv.day].append({iv.startedAt, iv.startedAt + iv.seconds, k});
+    }
+    const QColor cols[4] = {theme::mix(theme::surface, ink(), 0.85), theme::mix(theme::surface, theme::breakAccent, 0.9),
+                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.8)};
+    for (int i = 0; i < n; ++i) {
+        const QDate d = m_dates[i];
+        const double y = top + i * rowH;
+        const bool today = d == m_today;
+        p.setPen(Qt::NoPen);
+        p.setBrush(theme::mix(theme::surface, theme::text, 0.05));
+        p.drawRoundedRect(QRectF(L, y + 2, W, rowH - 4), 3, 3);
+        const qint64 t0 = QDateTime(d, QTime(startH, 0)).toSecsSinceEpoch();
+        auto seg = segs.value(d);
+        std::stable_sort(seg.begin(), seg.end(), [](const Sg& a, const Sg& b) { return a.k < b.k; });   // el estudio abajo, lo demás arriba
+        for (const Sg& s : seg) {
+            const double x0 = L + W * qBound(0.0, double(s.a - t0) / 86400.0, 1.0), x1 = L + W * qBound(0.0, double(s.b - t0) / 86400.0, 1.0);
+            if (x1 <= x0) continue;
+            p.setBrush(cols[s.k]);
+            p.drawRoundedRect(QRectF(x0, y + 2, qMax(1.5, x1 - x0), rowH - 4), 2, 2);
+        }
+        p.setFont(theme::uiFont(7.5, today ? QFont::DemiBold : QFont::Normal));
+        p.setPen(today ? theme::text : theme::textFaint);
+        p.drawText(QRectF(r.left() + 12, y, 46, rowH), Qt::AlignLeft | Qt::AlignVCenter, fmt::shortDate(d).section(' ', -2));
+        const qint64 act = m_days[i].study + m_days[i].breaks + m_days[i].paused + m_days[i].undue;
+        p.setPen(act > 0 ? theme::textDim : theme::textFaint);
+        p.drawText(QRectF(R + 6, y, 52, rowH), Qt::AlignLeft | Qt::AlignVCenter, act > 0 ? fmtH(double(act)) : QStringLiteral("—"));
+        m_zones.append({QRectF(r.left(), y, r.width(), rowH),
+                        QStringLiteral("%1%2\nCon actividad: %3 (estudio %4 · recreos %5)\nrecreo indebido %6 · tiempo muerto %7 · inactivo %8")
+                            .arg(fmt::longDate(d), today ? QStringLiteral(" (en curso)") : QString(), fmtH(double(act)), fmtH(double(m_days[i].study)), fmtH(double(m_days[i].breaks)),
+                                 fmtH(double(m_days[i].paused)), fmtH(double(m_days[i].undue)), fmtH(double(m_days[i].inactive))), QString()});
+    }
+    // leyenda
+    p.setFont(theme::uiFont(7.5));
+    const char* names[4] = {"estudio", "recreos", "recreo indebido", "tiempo muerto"};
+    double lx = r.right() - 14;
+    for (int k = 3; k >= 0; --k) {
+        const QString t = QString::fromUtf8(names[k]);
+        const double w = QFontMetricsF(p.font()).horizontalAdvance(t);
+        lx -= w;
+        p.setPen(theme::textDim);
+        p.drawText(QRectF(lx, r.top() + 8, w + 2, 14), Qt::AlignLeft | Qt::AlignVCenter, t);
+        lx -= 10;
+        p.setPen(Qt::NoPen);
+        p.setBrush(cols[k]);
+        p.drawRoundedRect(QRectF(lx, r.top() + 12, 7, 7), 1.5, 1.5);
+        lx -= 12;
+    }
+}
+
 void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
 {
     const int n = int(m_days.size());
@@ -613,7 +702,7 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
             Seg s{w.study / d, w.breaks / d, w.paused / d, w.undue / d, w.inactive / d, {}, w.monday == fmt::mondayOf(m_today)};
             s.tip = QStringLiteral("Semana del %1 (por día)\nEstudio %2 · recreos %3\nrecreo indebido %4 · tiempo muerto %5\ninactivo %6")
                         .arg(fmt::shortDate(w.monday), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
-            s.tip += QStringLiteral("\nCon actividad: %1 de 24 h").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
+            s.tip += QStringLiteral("\nCon actividad: %1").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
             v << s;
         }
     } else {
@@ -622,21 +711,22 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
             Seg s{double(d.study), double(d.breaks), double(d.paused), double(d.undue), double(d.inactive), {}, m_dates[i] == m_today};
             s.tip = QStringLiteral("%1%2\nEstudio %3 · recreos %4\nrecreo indebido %5 · tiempo muerto %6\ninactivo %7")
                         .arg(fmt::longDate(m_dates[i]), s.partial ? QStringLiteral(" (en curso)") : QString(), fmtH(s.study), fmtH(s.breaks), fmtH(s.paused), fmtH(s.undue), fmtH(s.inactive));
-            s.tip += QStringLiteral("\nCon actividad: %1 de 24 h").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
+            s.tip += QStringLiteral("\nCon actividad: %1").arg(fmtH(s.study + s.breaks + s.paused + s.undue));
             v << s;
         }
     }
     const qint64 awake = tStudy + tBreaks + tPaused + tUndue;
     auto pc = [&](qint64 x) { return awake > 0 ? QStringLiteral("%1 %").arg(qRound(100.0 * x / awake)) : QStringLiteral("—"); };
     const QString sentence = awake > 0
-        ? QStringLiteral("Con alguna actividad: %1 de 24 h por día (%2 % del día). De eso, estudio %3 · recreos %4 · recreo indebido %5 · tiempo muerto %6.")
-              .arg(fmtH(double(awake) / qMax(1, n)), QString::number(100.0 * awake / qMax<qint64>(1, awake + tInactive), 'f', 0), pc(tStudy), pc(tBreaks), pc(tPaused), pc(tUndue))
+        ? QStringLiteral("Con alguna actividad: %1 por día. De eso, estudio %2 · recreos %3 · recreo indebido %4 · tiempo muerto %5.")
+              .arg(fmtH(double(awake) / qMax(1, n)), pc(tStudy), pc(tBreaks), pc(tPaused), pc(tUndue))
         : QStringLiteral("Sin datos en este período.");
-    card(p, r, weekly ? QStringLiteral("Las 24 h del día (promedio de cada semana)") : QStringLiteral("Las 24 h de cada día: a dónde se fue el tiempo"), sentence);
+    card(p, r, weekly ? QStringLiteral("Tiempo en sesión por semana (promedio por día)") : QStringLiteral("Tiempo en sesión, día a día"), sentence);
     const QRectF a = plotArea(r);
     const int m = int(v.size());
     if (m == 0 || awake <= 0) return;
-    const double maxV = 24 * 3600.0;   // el día entero: lo que no es actividad se ve como inactivo
+    double maxV = 3600;
+    for (const Seg& s : v) maxV = qMax(maxV, s.study + s.breaks + s.paused + s.undue);
     p.setFont(theme::uiFont(7.5));
     for (int g = 0; g <= 3; ++g) {   // 0, 8, 16 y 24 h
         const double gy = a.bottom() - a.height() * g / 3.0;
@@ -645,18 +735,16 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
         p.setPen(theme::textFaint);
         p.drawText(QRectF(r.left() + 4, gy - 7, 36, 14), Qt::AlignRight | Qt::AlignVCenter, fmtH(maxV * g / 3.0));
     }
-    const QColor cols[5] = {theme::mix(theme::surface, ink(), 0.5), theme::mix(theme::surface, theme::breakAccent, 0.8),
-                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.75),
-                            theme::mix(theme::surface, theme::textDim, 0.16)};
+    const QColor cols[4] = {theme::mix(theme::surface, ink(), 0.5), theme::mix(theme::surface, theme::breakAccent, 0.8),
+                            QColor(0xe0, 0x9a, 0x4a), theme::mix(theme::surface, theme::textDim, 0.75)};
     const double slot = a.width() / m;
     const double bw = qMax(1.5, slot * 0.7);
     for (int i = 0; i < m; ++i) {
         const Seg& s = v[i];
-        const double rest = qMax(0.0, maxV - (s.study + s.breaks + s.paused + s.undue));   // inactivo: completa las 24 h
-        const double parts[5] = {s.study, s.breaks, s.paused, s.undue, s.partial && !weekly ? 0.0 : rest};
+        const double parts[4] = {s.study, s.breaks, s.paused, s.undue};
         double y = a.bottom();
         const double x = a.left() + i * slot + (slot - bw) / 2;
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 4; ++k) {
             const double h = a.height() * parts[k] / maxV;
             if (h <= 0) continue;
             QColor c = cols[k];
@@ -675,9 +763,9 @@ void EvolutionView::paintBreakdown(QPainter& p, const QRectF& r)
     }
     // leyenda con los colores
     p.setFont(theme::uiFont(7.5));
-    const char* names[5] = {"estudio", "recreos", "recreo indebido", "tiempo muerto", "inactivo"};
+    const char* names[4] = {"estudio", "recreos", "recreo indebido", "tiempo muerto"};
     double lx = r.right() - 14;
-    for (int k = 4; k >= 0; --k) {
+    for (int k = 3; k >= 0; --k) {
         const QString t = QString::fromUtf8(names[k]);
         const double w = QFontMetricsF(p.font()).horizontalAdvance(t);
         lx -= w;
