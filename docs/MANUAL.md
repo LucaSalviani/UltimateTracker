@@ -174,3 +174,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 41):** en el panel del objetivo, *Guardar* y *Quitar* están arriba; al lado del título hay botones chicos *Anotador* y *Libreta*; «Repetir el de ayer» pasó a un link junto a «CUÁNTO». Además hay un ícono de libreta en la barra y la tecla **D** abren el anotador sin pasar por el objetivo.
 
 - **Novedades (beta 42):** el recreo guardado ya no se acumula: queda solo el del último recreo que saltaste, y se reinicia al tomar uno. El botón dice «Recreo guardado · Xm».
+
+- **Novedades (beta 43):** en el panel del objetivo, *Guardar* y *Quitar* están abajo (donde estaba «Anotador ▸», que se sacó); el anotador y la libreta se abren desde los botones chicos del título.

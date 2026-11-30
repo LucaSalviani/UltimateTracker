@@ -245,7 +245,6 @@ GoalPanel::GoalPanel(QWidget* parent)
     lay->setContentsMargins(16, 12, 12, 12);
     lay->setSpacing(6);
     lay->addLayout(head);
-    lay->addLayout(buttons);   // Guardar / Quitar arriba: con muchos pomodoros no hay que scrollear hasta el final
     lay->addSpacing(4);
     lay->addWidget(m_dayTitle);
     lay->addSpacing(6);
@@ -308,13 +307,9 @@ GoalPanel::GoalPanel(QWidget* parent)
     connect(m_note, &QPlainTextEdit::textChanged, this, [this] { m_noteDirty = true; m_noteTimer->start(); });
     connect(m_noteTimer, &QTimer::timeout, this, &GoalPanel::flushDiary);
     connect(m_mood, &MoodBar::moodChanged, this, [this](int v) { emit dayMoodChanged(m_day, v); });
-    // Mejoras 4.1: botón que despliega el anotador (solo con el anotador activo).
-    m_notepadBtn = new QPushButton(QStringLiteral("Anotador  ▸"), this);
-    m_notepadBtn->setObjectName("NotePadBtn");
-    m_notepadBtn->setCursor(Qt::PointingHandCursor);
-    m_notepadBtn->setToolTip(QStringLiteral("Una hoja libre para el día: lo que querés hacer, cómo te fue, lo que quieras"));
-    connect(m_notepadBtn, &QPushButton::clicked, this, &GoalPanel::notepadRequested);
-    lay->addWidget(m_notepadBtn);
+    // Guardar / Quitar van donde estaba el botón «Anotador ▸» (ahora el anotador se abre desde el título).
+    lay->addSpacing(6);
+    lay->addLayout(buttons);
     setNotepadMode(false);
     lay->addStretch();
 }
@@ -324,12 +319,10 @@ void GoalPanel::setNotepadMode(bool on)
     for (QWidget* w : {static_cast<QWidget*>(m_diaryCaption), static_cast<QWidget*>(m_moodLabel),
                        static_cast<QWidget*>(m_mood), static_cast<QWidget*>(m_note)})
         w->setVisible(!on);
-    m_notepadBtn->setVisible(on);
 }
 
 void GoalPanel::setNotepadOpen(bool open)
 {
-    m_notepadBtn->setText(open ? QStringLiteral("Anotador  ◂") : QStringLiteral("Anotador  ▸"));
     m_diaryMini->setProperty("on", open);
     m_diaryMini->style()->unpolish(m_diaryMini); m_diaryMini->style()->polish(m_diaryMini);
 }

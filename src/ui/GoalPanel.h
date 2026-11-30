@@ -93,7 +93,6 @@ private:
     MoodBar*        m_mood = nullptr;
     QLabel*         m_moodLabel = nullptr;
     QLabel*         m_diaryCaption = nullptr;
-    QPushButton*    m_notepadBtn = nullptr;
     QToolButton*    m_diaryMini = nullptr;   // «Anotador» chico, al lado del título
     QToolButton*    m_bookMini = nullptr;    // «Libreta» chico
     QTimer*         m_noteTimer = nullptr;
