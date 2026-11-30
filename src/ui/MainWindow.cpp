@@ -3033,7 +3033,7 @@ void MainWindow::startTour()
 // Mejoras 7.0: el seguimiento de programas es opcional y arranca apagado.
 void MainWindow::applyTrackerSettings()
 {
-    if (m_appTracker) m_appTracker->setEnabled(m_db->setting("apptrack_on", 0).toBool());
+    if (m_appTracker) m_appTracker->setEnabled(m_db->setting("apptrack_on", 1).toBool());
 }
 
 void MainWindow::applyGuardSettings()
@@ -3056,7 +3056,10 @@ void MainWindow::leaveSession()
     reloadGrid();
     offerMood();
     // Mejoras 7.0: ofrecer el arranque de mañana (una vez; si ya lo definiste, no).
-    if (m_db->setting("startgoal_offer", 1).toBool() && !startgoal::get(*m_db, m_today.addDays(1)))
+    // Solo de noche (desde la hora elegida, hasta que arranca el día): si te vas a mitad del día (gimnasio, etc.) no salta.
+    const int hr = QTime::currentTime().hour(), from = m_db->setting("startgoal_offer_hour", 21).toInt();
+    const bool late = hr >= from || hr < m_db->setting("day_start_hour", 4).toInt();
+    if (late && m_db->setting("startgoal_offer", 1).toBool() && !startgoal::get(*m_db, m_today.addDays(1)))
         editStartGoal(m_today.addDays(1), true);
 }
 

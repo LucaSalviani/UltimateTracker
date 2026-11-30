@@ -262,11 +262,14 @@ QWidget* SettingsDialog::pageGeneral()
     m_moodOffer->setChecked(m_db->setting("mood_offer", 1).toBool());
     m_startOffer = new QCheckBox(QStringLiteral("Proponerme el arranque de mañana al irme"), w);
     m_startOffer->setChecked(m_db->setting("startgoal_offer", 1).toBool());
+    m_startOfferHour = spin(0, 23, m_db->setting("startgoal_offer_hour", 21).toInt(), QStringLiteral(":00 h"), w);
+    m_startOfferHour->setToolTip(QStringLiteral("«Me voy» solo propone el arranque de mañana si lo apretás a esta hora o después (así no salta cuando te vas al gimnasio a la tarde). Siempre podés cargarlo desde ⋯ › Arranque de mañana."));
 
     auto* times = new QFormLayout;
     times->addRow(QStringLiteral("Pomodoro por defecto"), m_work);
     times->addRow(QStringLiteral("Recreo por defecto"), m_break);
     times->addRow(QStringLiteral("El día empieza a las"), m_dayStart);
+    times->addRow(QStringLiteral("Proponer el arranque de mañana desde las"), m_startOfferHour);
     times->addRow(QStringLiteral("Una pausa más larga corta la sesión"), m_sessionGap);
     times->addRow(QStringLiteral("Comodines por semana"), m_jokers);
     m_monthMode = new QComboBox(w);
@@ -805,7 +808,7 @@ QWidget* SettingsDialog::pageSystem()
     m_closeToTray->setChecked(m_db->setting("close_to_tray", 1).toBool());
     m_appTrack = new QCheckBox(QStringLiteral("Anotar qué programas uso"), w);
     m_closeToTray->setToolTip(QStringLiteral("⋯ › Salir (o la bandeja) la cierra del todo"));
-    m_appTrack->setChecked(m_db->setting("apptrack_on", 0).toBool());
+    m_appTrack->setChecked(m_db->setting("apptrack_on", 1).toBool());
     auto* appNote = new QLabel(QStringLiteral("Solo con la app abierta, aunque esté en segundo plano. Cada 5 segundos anota el programa y el título de la ventana al frente, y no cuenta si pasan 3 minutos sin tocar teclado ni mouse. Gasta casi nada de procesador. Todo queda solo en esta PC (no se sincroniza ni se exporta). Se ve en ⋯ › Uso de apps."), w);
     appNote->setWordWrap(true);
     appNote->setStyleSheet(QStringLiteral("color:%1").arg(theme::textDim.name()));
@@ -880,6 +883,7 @@ void SettingsDialog::accept()
     m_db->setSetting("month_mode", m_monthMode->currentData().toString());
     m_db->setSetting("mood_offer", m_moodOffer->isChecked() ? 1 : 0);
     m_db->setSetting("startgoal_offer", m_startOffer->isChecked() ? 1 : 0);
+    m_db->setSetting("startgoal_offer_hour", m_startOfferHour->value());
     m_db->setSetting("goal_running", m_goalRunning->currentIndex());
     m_db->setSetting("goal_break_source", m_goalBreak->currentIndex());
 
@@ -1000,6 +1004,7 @@ void SettingsDialog::resetSection(int page)
         m_monthMode->setCurrentIndex(0);
         m_moodOffer->setChecked(true);
         m_startOffer->setChecked(true);
+        m_startOfferHour->setValue(21);
         break;
     case 1:   // Cronómetro
         m_wheel->setChecked(true);

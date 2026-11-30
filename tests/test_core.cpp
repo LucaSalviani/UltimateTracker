@@ -185,6 +185,26 @@ private slots:
         QVERIFY(!appusage::any(db));
     }
 
+    void appUsageSplitsBrowsersBySite()
+    {
+        QCOMPARE(appusage::siteOf("Instagram - Google Chrome"), QString("Instagram"));
+        QCOMPARE(appusage::siteOf("Clase 3 de Análisis - YouTube - Google Chrome"), QString("YouTube"));
+        QCOMPARE(appusage::siteOf("Aula virtual | Campus UTN — Mozilla Firefox"), QString("Campus UTN"));
+        QCOMPARE(appusage::label("code", "main.cpp"), QString("code"));
+        QCOMPARE(appusage::label("chrome", "WhatsApp - Google Chrome"), QString("chrome · WhatsApp"));
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        const QDate d(2026, 11, 20);
+        appusage::add(db, d, "chrome", "Instagram - Google Chrome", false, 100);
+        appusage::add(db, d, "chrome", "Clase - YouTube - Google Chrome", true, 300);
+        appusage::add(db, d, "chrome", "Otro video - YouTube - Google Chrome", true, 60);
+        const auto rows = appusage::byApp(db, d, d);
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].exe, QString("chrome · YouTube"));
+        QCOMPARE(rows[0].pomoSec, qint64(360));
+        QCOMPARE(appusage::titles(db, d, d, "chrome · Instagram").size(), 1);
+    }
+
     void startGoalMetAndLate()
     {
         Database db;

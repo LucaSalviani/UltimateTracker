@@ -243,10 +243,9 @@ TimerDeck::TimerDeck(QWidget* parent)
 
     // Mejoras 7.0: reiniciar el pomodoro. Chiquito, en la esquina superior derecha del visor (lejos de los botones
     // de uso diario) y con confirmación (la pide MainWindow).
-    m_reset = new QToolButton(m_display);
-    m_reset->setObjectName("DeckReset");
-    m_reset->setText(QStringLiteral("↺"));
-    m_reset->setFixedSize(22, 22);
+    m_reset = new QToolButton(this);   // afuera del visor, junto a «Me voy» (beta 33)
+    m_reset->setObjectName("DeckLeave");
+    m_reset->setText(QStringLiteral("↺ Reiniciar"));
     m_reset->setFocusPolicy(Qt::NoFocus);
     m_reset->setCursor(Qt::PointingHandCursor);
     m_reset->setToolTip(QStringLiteral("Reiniciar el pomodoro (descarta lo corrido; pide confirmación)"));
@@ -269,6 +268,8 @@ TimerDeck::TimerDeck(QWidget* parent)
     auto* leaveRow = new QHBoxLayout;
     leaveRow->setContentsMargins(0, 0, 0, 0);
     leaveRow->addWidget(m_takeBreak);
+    leaveRow->addStretch();
+    leaveRow->addWidget(m_reset);
     leaveRow->addStretch();
     leaveRow->addWidget(m_leave);
 
@@ -365,7 +366,6 @@ void TimerDeck::finishTyping(bool commit)
 
 bool TimerDeck::eventFilter(QObject* o, QEvent* e)
 {
-    if (o == m_display && e->type() == QEvent::Resize && m_reset) m_reset->move(m_display->width() - m_reset->width() - 6, 6);
     if (m_editor->isVisible() && e->type() == QEvent::MouseButtonPress) {
         auto* w = qobject_cast<QWidget*>(o);
         const QPoint g = static_cast<QMouseEvent*>(e)->globalPosition().toPoint();
@@ -415,7 +415,7 @@ void TimerDeck::applyMode()
 {
     const Mode m = m_model.mode;
     const bool brk = isBreakMode(m) && m != Mode::BreakOver;
-    if (m_reset) { m_reset->setVisible(m == Mode::Running || m == Mode::Paused); m_reset->move(m_display->width() - m_reset->width() - 6, 6); m_reset->raise(); }
+    if (m_reset) { m_reset->setVisible(m == Mode::Running || m == Mode::Paused); }
     const QColor onAccent(0xff, 0xff, 0xff);
 
     // Botón grande

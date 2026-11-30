@@ -58,6 +58,7 @@ struct StatsData {
     StatsWidget::Period period = StatsWidget::Period::Week;
     QDate from, to, today;
     stats::Totals totals;
+    qint64 studyToday = 0, studyYesterday = 0, studyWeek = 0;   // beta 33: tarjeta Estudio (siempre del día de hoy y la semana en curso)
     QMap<QDate, qint64> byDay;
     QVector<insights::Session> sessions;           // Mejoras 5.1
     QMap<QDate, insights::DayStat> daily;          // Mejoras 4.0: por día (estudio, pomodoros, indebido, inactivo)
@@ -173,11 +174,11 @@ static QVector<StatsData::Item> defaultGrid(bool simple)
         for (const auto& x : d) { StatsData::Item it{QString::fromLatin1(x.id), x.c, x.r}; it.x = x.x; it.y = x.y; v.append(it); }
     } else {        // avanzada: todo prolijo, en filas de ancho completo
         static const D d[] = {
-            {"streak", 16, 12, 0, 0}, {"study", 12, 12, 16, 0}, {"records", 20, 12, 28, 0},
-            {"breaks", 12, 8, 0, 12}, {"undue", 12, 8, 12, 12}, {"paused", 12, 8, 24, 12}, {"inactive", 12, 8, 36, 12},
-            {"sessions", 12, 8, 0, 20}, {"focus", 12, 8, 12, 20}, {"goals", 12, 8, 24, 20}, {"startgoal", 12, 8, 36, 20},
-            {"mark", 16, 12, 0, 28}, {"weekly", 16, 12, 16, 28}, {"level", 16, 12, 32, 28},
-            {"chart", 48, 28, 0, 40}, {"folders", 48, 36, 0, 68}};
+            {"streak", 16, 14, 0, 0}, {"study", 12, 14, 16, 0}, {"records", 20, 14, 28, 0},
+            {"breaks", 12, 8, 0, 14}, {"undue", 12, 8, 12, 14}, {"paused", 12, 8, 24, 14}, {"inactive", 12, 8, 36, 14},
+            {"sessions", 12, 8, 0, 22}, {"focus", 12, 8, 12, 22}, {"goals", 12, 8, 24, 22}, {"startgoal", 12, 8, 36, 22},
+            {"mark", 16, 12, 0, 30}, {"weekly", 16, 12, 16, 30}, {"level", 16, 12, 32, 30},
+            {"chart", 48, 28, 0, 42}, {"folders", 48, 36, 0, 70}};
         for (const auto& x : d) { StatsData::Item it{QString::fromLatin1(x.id), x.c, x.r}; it.x = x.x; it.y = x.y; v.append(it); }
     }
     return v;
@@ -798,7 +799,7 @@ private:
             p.restore();
         };
         if (id == QLatin1String("streak")) scaled(240, 92, false, [&](const QRectF& ir) { paintStreak(p, ir); });
-        else if (id == QLatin1String("study")) scaled(180, 92, false, [&](const QRectF& ir) { card(p, ir, data.studyLabel, fmt::hours(data.totals.study), QString(), 20, theme::text, id); });
+        else if (id == QLatin1String("study")) scaled(180, 100, false, [&](const QRectF& ir) { paintStudy(p, ir, id); });
         else if (id == QLatin1String("records")) scaled(310, 92, false, [&](const QRectF& ir) { paintRecords(p, ir); });
         else if (id == QLatin1String("chart")) {
             m_plotH = qMax(50.0, r.height() - 24 - 40);
@@ -928,6 +929,31 @@ private:
             p.drawText(r.adjusted(14, 0, -8, -9), Qt::AlignLeft | Qt::AlignBottom,
                        QFontMetrics(p.font()).elidedText(sub, Qt::ElideRight, int(r.width() - 22)));
         }
+        zone(r, key, p);
+        xButton(p, r, key);
+    }
+
+    // Estudio: el total del período en grande; abajo lo de hoy (y la semana) y, más chico y en gris, lo de ayer para superarlo.
+    void paintStudy(QPainter& p, const QRectF& r, const QString& key)
+    {
+        if (!m_skipBg) { p.setPen(Qt::NoPen); p.setBrush(theme::surface); p.drawRoundedRect(r, 10, 10); }
+        p.setFont(theme::uiFont(8.5));
+        p.setPen(theme::textDim);
+        p.drawText(r.adjusted(14, 10, -8, 0), Qt::AlignLeft | Qt::AlignTop, QFontMetrics(p.font()).elidedText(data.studyLabel, Qt::ElideRight, int(r.width() - 22)));
+        p.setPen(theme::text);
+        p.setFont(italic(theme::uiFont(20, QFont::DemiBold)));
+        p.drawText(r.adjusted(14, 0, -8, -40), Qt::AlignLeft | Qt::AlignBottom, fmt::hours(data.totals.study));
+        QString l1 = QStringLiteral("hoy %1").arg(fmt::hours(data.studyToday));
+        if (data.period != StatsWidget::Period::Week) l1 += QStringLiteral(" · semana %1").arg(fmt::hours(data.studyWeek));
+        p.setFont(theme::uiFont(8.5));
+        p.setPen(theme::textDim);
+        p.drawText(r.adjusted(14, 0, -8, -22), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l1, Qt::ElideRight, int(r.width() - 22)));
+        QString l2 = QStringLiteral("ayer %1").arg(fmt::hours(data.studyYesterday));
+        if (data.studyYesterday > 0)
+            l2 += data.studyToday > data.studyYesterday ? QStringLiteral(" · superado") : QStringLiteral(" · te faltan %1").arg(fmt::duration(int(data.studyYesterday - data.studyToday)));
+        p.setFont(theme::uiFont(7.5));
+        p.setPen(theme::textFaint);
+        p.drawText(r.adjusted(14, 0, -8, -8), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l2, Qt::ElideRight, int(r.width() - 22)));
         zone(r, key, p);
         xButton(p, r, key);
     }
@@ -1775,6 +1801,9 @@ void StatsWidget::refresh()
     d.studyLabel = (d.filter ? kinds::of(tree, filterId) : kinds::general(tree)).name;
     d.totals = stats::totals(*m_db, d.from, d.to, d.filter, now);
     d.byDay = stats::studyByDay(*m_db, d.from, d.to, d.filter);
+    d.studyToday = stats::totals(*m_db, d.today, d.today, d.filter, now).study;
+    d.studyYesterday = stats::totals(*m_db, d.today.addDays(-1), d.today.addDays(-1), d.filter, now).study;
+    d.studyWeek = stats::totals(*m_db, fmt::mondayOf(d.today), d.today, d.filter, now).study;
     d.sessions = insights::sessions(*m_db, d.from, qMin(d.to, now.date().addDays(1)), d.filter);
     d.simple = !m_db->setting("stats_advanced", 0).toBool();
     migrateGrid();

@@ -156,3 +156,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 ---
 
 <sub>Hecha en C++ y Qt, nativa para Windows. Si querés compilarla o modificarla, mirá la [guía de desarrollo](DESARROLLO.md).</sub>
+
+- **Novedades (beta 33):** el botón *↺ Reiniciar* está debajo del visor; el uso de apps viene prendido y separa los sitios dentro del navegador (YouTube, Instagram, etc.); la tarjeta *Estudio* muestra hoy, la semana y lo de ayer para superarlo; y «Me voy» solo propone el arranque de mañana de noche (Ajustes › General › *Proponer el arranque de mañana desde las*).

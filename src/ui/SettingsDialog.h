@@ -80,6 +80,7 @@ private:
     QComboBox* m_monthMode = nullptr;  // Mejoras 5.0
     QCheckBox* m_moodOffer = nullptr;
     QCheckBox* m_startOffer = nullptr;
+    QSpinBox*  m_startOfferHour = nullptr;
     QCheckBox* m_appTrack = nullptr;
     QCheckBox* m_closeToTray = nullptr;
     QCheckBox* m_guardOn = nullptr;      // Mejoras 3.0: distracciones
