@@ -104,7 +104,7 @@
 ### Novedades de la beta 4
 - **Estadísticas con detalle**: pasá el mouse por un dato para ver más; hacé click y se abre una ventanita con el detalle (Esc la cierra).
 - **Racha**: los comodines que cambies valen desde hoy. Si querés reiniciarla a mano: click en la racha › *Reiniciar racha…*.
-- **Seguir sin recreo** suma al mismo pomodoro (uno más largo) y guarda el recreo para tomarlo cuando quieras: botón *Tomar recreo guardado*.
+- **Seguir sin recreo** suma al mismo pomodoro (uno más largo) y guarda el recreo para tomarlo cuando quieras: botón *Recreo guardado* (solo queda el último que saltaste).
 - **Tipo de actividad**: click derecho en una actividad › *Tipo* (Estudio, Trabajo, Lectura, Práctica u otro).
 - **Distracciones**: Ajustes › Cronómetro › Distracciones. Avisa con una pantalla roja si abrís Instagram o WhatsApp en pleno pomodoro. Se configura todo: activar, pausar o no, tiempo de gracia y palabras.
 - Si la app no abre después de suspender la PC, mirá `arranque.log` en la carpeta de datos.
@@ -172,3 +172,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 40):** nueva tarjeta *Objetivo de hoy* (barra de progreso hacia el objetivo del día) y, en Personalizar estadísticas, el botón *Perfiles ▾* para guardar, cargar, actualizar y borrar diseños completos (tarjetas y posiciones de la vista simple y la avanzada).
 
 - **Novedades (beta 41):** en el panel del objetivo, *Guardar* y *Quitar* están arriba; al lado del título hay botones chicos *Anotador* y *Libreta*; «Repetir el de ayer» pasó a un link junto a «CUÁNTO». Además hay un ícono de libreta en la barra y la tecla **D** abren el anotador sin pasar por el objetivo.
+
+- **Novedades (beta 42):** el recreo guardado ya no se acumula: queda solo el del último recreo que saltaste, y se reinicia al tomar uno. El botón dice «Recreo guardado · Xm».

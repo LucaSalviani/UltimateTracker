@@ -344,7 +344,7 @@ void SessionController::skipBreak()
     takeOver();
     tick();
     if (m_state != State::WorkDone) return;
-    setBank(m_bankSec + m_breakSec);   // el recreo que no tomaste queda guardado
+    setBank(m_breakSec);   // el recreo que saltaste queda guardado (no se acumula con los anteriores: se reemplaza)
     if (restoreParked(m_folderId)) { setState(State::Running); return; }
     if (!skipWouldExtend()) { startPomodoro(true); return; }
     // Mejoras 3.0: se sigue el mismo pomodoro, más largo (25 → 50 con 25 por delante).

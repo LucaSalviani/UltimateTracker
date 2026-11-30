@@ -459,9 +459,8 @@ void TimerDeck::applyMode()
     m_leave->setVisible(m_model.canLeave);
     m_takeBreak->setVisible(m_model.bankSec >= 60 && (m == Mode::Running || m == Mode::Paused || m == Mode::BreakReady));
     m_takeBreak->setEnabled(m_model.canTakeBreak);
-    m_takeBreak->setText(m_model.canTakeBreak ? QStringLiteral("Tomar recreo guardado (%1m)").arg(m_model.bankSec / 60)
-                                              : QStringLiteral("Recreo guardado: %1m").arg(m_model.bankSec / 60));
-    m_takeBreak->setToolTip(QStringLiteral("Recreos que salteaste. Con un pomodoro en marcha: lo pausa, corre el recreo (cuenta como recreo, no como tiempo muerto) y después seguís el mismo pomodoro."));
+    m_takeBreak->setText(QStringLiteral("Recreo guardado · %1m").arg(m_model.bankSec / 60));
+    m_takeBreak->setToolTip(QStringLiteral("El recreo que saltaste (no se acumulan: solo queda el último). Con un pomodoro en marcha: lo pausa, corre el recreo (cuenta como recreo, no como tiempo muerto) y después seguís el mismo pomodoro."));
     m_secondary->setProperty("accent", brk ? "break" : "pomo");
     switch (m) {
     case Mode::Running:

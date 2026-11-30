@@ -108,8 +108,8 @@ public:
     // se guarda hasta donde llegó, y se retoma el tiempo pendiente de hoy.
     void recoverAfterRestart();
 
-    // Mejoras 3.0: recreo guardado. Cada recreo que salteás se acumula y se
-    // puede tomar a mitad de un pomodoro: se pausa, corre el recreo (legítimo,
+    // Mejoras 3.0: recreo guardado. Solo queda guardado el último recreo que
+    // salteaste (no se acumulan; tomar uno lo pone en cero) y se puede tomar a mitad de un pomodoro: se pausa, corre el recreo (legítimo,
     // no indebido) y al terminar seguís el mismo pomodoro.
     int  breakBankSec() const { return m_bankSec; }
     int  breakPlannedSec() const { return int(m_breakPlannedMs / 1000); }
