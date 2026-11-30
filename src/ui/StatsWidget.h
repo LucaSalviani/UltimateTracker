@@ -73,6 +73,9 @@ private:
     void           migrateGrid();
     void           migrateGridFine();
     void           migrateGridTidy();
+    void           migrateDayGoalCard();
+    void           saveProfile(const QString& name);
+    void           profileMenu();
     QToolButton*   m_prev = nullptr;
     QToolButton*   m_next = nullptr;
 };

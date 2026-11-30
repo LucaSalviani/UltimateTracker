@@ -26,7 +26,11 @@
 #include <QDir>
 #include <QDesktopServices>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMenu>
+#include <QMessageBox>
 #include <QStandardPaths>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -76,6 +80,8 @@ struct StatsData {
     // B2-3: objetivo de cada día (hasta hoy): meta, lo hecho, si se cumplió y cuánto faltó
     struct GoalDay { qint64 target = 0; qint64 studied = 0; qint64 missing = 0; bool met = false; };
     QMap<QDate, GoalDay> goals;
+    QString profile;   // beta 39: perfil de diseño activo (nombre), vacío = ninguno
+    GoalDay dayGoal; bool hasDayGoal = false;   // beta 39: el objetivo de HOY (aunque se mire otro período)
     // M44: hitos
     ms::Config ms;
     qint64 todaySec = 0, weekSec = 0, allSec = 0;
@@ -100,13 +106,13 @@ struct StatsData {
 // Mejoras 6.0: tarjetas sueltas. Cada vista (simple / avanzada) guarda las suyas.
 static const QStringList& allCards()
 {
-    static const QStringList l = {"streak", "study", "focus", "breaks", "undue", "paused", "inactive", "sessions", "goals", "mark", "startgoal", "weekly", "records", "level", "chart", "folders"};
+    static const QStringList l = {"streak", "study", "focus", "breaks", "undue", "paused", "inactive", "sessions", "goals", "daygoal", "mark", "startgoal", "weekly", "records", "level", "chart", "folders"};
     return l;
 }
 static QString cardName(const QString& id)
 {
     static const QMap<QString, QString> m = {{"streak", "Racha"}, {"study", "Estudio"}, {"focus", "Foco %"}, {"breaks", "Recreos"},
-        {"undue", "Tiempo muerto"}, {"paused", "Recreo indebido"}, {"inactive", "Horas inactivas"}, {"sessions", "Sesiones"}, {"goals", "Objetivos"},
+        {"undue", "Tiempo muerto"}, {"paused", "Recreo indebido"}, {"inactive", "Horas inactivas"}, {"sessions", "Sesiones"}, {"goals", "Objetivos"}, {"daygoal", "Objetivo de hoy"},
         {"mark", "Marca de hoy"}, {"startgoal", "Arranque"}, {"weekly", "Meta semanal"}, {"records", "Tus récords"}, {"level", "Nivel global"}, {"chart", "Gráfico"}, {"folders", "Actividades"}};
     return m.value(id, id);
 }
@@ -167,7 +173,7 @@ static QVector<StatsData::Item> defaultGrid(bool simple)
         static const D d[] = {
             {"streak", 16, 20, 0, 0}, {"study", 12, 20, 16, 0}, {"records", 20, 28, 28, 0},
             {"focus", 8, 8, 0, 20}, {"mark", 8, 8, 8, 20}, {"weekly", 12, 8, 16, 20},
-            {"goals", 16, 8, -1, -1},
+            {"goals", 16, 8, -1, -1}, {"daygoal", 16, 8, -1, -1},
             {"breaks", 12, 8, -1, -1}, {"undue", 12, 8, -1, -1}, {"paused", 12, 8, -1, -1}, {"inactive", 12, 8, -1, -1}, {"sessions", 12, 8, -1, -1},
             {"startgoal", 16, 8, -1, -1}, {"level", 16, 8, -1, -1},
             {"chart", 48, 28, 0, 28}, {"folders", 48, 28, 0, 56}};
@@ -176,7 +182,7 @@ static QVector<StatsData::Item> defaultGrid(bool simple)
         static const D d[] = {
             {"streak", 16, 14, 0, 0}, {"study", 12, 14, 16, 0}, {"records", 20, 14, 28, 0},
             {"breaks", 12, 8, 0, 14}, {"undue", 12, 8, 12, 14}, {"paused", 12, 8, 24, 14}, {"inactive", 12, 8, 36, 14},
-            {"sessions", 12, 8, 0, 22}, {"focus", 12, 8, 12, 22}, {"goals", 12, 8, 24, 22}, {"startgoal", 12, 8, 36, 22},
+            {"sessions", 9, 8, 0, 22}, {"focus", 9, 8, 9, 22}, {"goals", 10, 8, 18, 22}, {"startgoal", 10, 8, 28, 22}, {"daygoal", 10, 8, 38, 22},
             {"mark", 16, 12, 0, 30}, {"weekly", 16, 12, 16, 30}, {"level", 16, 12, 32, 30},
             {"chart", 48, 28, 0, 42}, {"folders", 48, 36, 0, 70}};
         for (const auto& x : d) { StatsData::Item it{QString::fromLatin1(x.id), x.c, x.r}; it.x = x.x; it.y = x.y; v.append(it); }
@@ -406,6 +412,14 @@ private:
                               missing > 0 ? QStringLiteral("%1 de %2 · faltaron %3").arg(met).arg(counted).arg(fmt::hours(missing))
                                           : QStringLiteral("%1 de %2 cumplidos").arg(met).arg(counted),
                               double(met) / counted});
+        }
+        if (data.hasDayGoal) {   // beta 39: barra de progreso hacia el objetivo de hoy
+            const auto& g = data.dayGoal;
+            const double fr = g.target > 0 ? qMin(1.0, double(g.studied) / g.target) : 0.0;
+            chips.append({QStringLiteral("daygoal"), QStringLiteral("Objetivo de hoy"),
+                          g.met ? QStringLiteral("%1 de %2 · cumplido").arg(fmt::hours(g.studied), fmt::hours(g.target))
+                                : QStringLiteral("%1 de %2 · %3 %").arg(fmt::hours(g.studied), fmt::hours(g.target)).arg(qRound(fr * 100)),
+                          g.met ? 1.0 : fr});
         }
         if (data.ms.dayMark) {
             const int lvl = ms::dayMark(data.todaySec, data.ms.markMin);
@@ -857,11 +871,13 @@ private:
         p.drawRoundedRect(QRectF(L, y, W, 34), 10, 10);
         p.setFont(theme::uiFont(9));
         p.setPen(theme::textDim);
-        p.drawText(QRectF(L + 14, y, W - 300, 34), Qt::AlignLeft | Qt::AlignVCenter,
-                   QFontMetrics(p.font()).elidedText(QStringLiteral("Arrastrá para mover · estirá de los bordes · ✕ la saca"), Qt::ElideRight, int(W - 310)));
+        p.drawText(QRectF(L + 14, y, W - 420, 34), Qt::AlignLeft | Qt::AlignVCenter,
+                   QFontMetrics(p.font()).elidedText(QStringLiteral("Arrastrá para mover · estirá de los bordes · ✕ la saca"), Qt::ElideRight, int(W - 430)));
         QRectF r = editPill(p, L + W - 8, y + 3, QStringLiteral("Listo"), QStringLiteral("lay:done"), true);
         r = editPill(p, r.left() - 6, y + 3, QStringLiteral("Restablecer"), QStringLiteral("lay:reset"));
-        editPill(p, r.left() - 6, y + 3, QStringLiteral("＋ Tarjetas"), QStringLiteral("lay:add"));
+        r = editPill(p, r.left() - 6, y + 3, QStringLiteral("＋ Tarjetas"), QStringLiteral("lay:add"));
+        const QString prof = data.profile;
+        editPill(p, r.left() - 6, y + 3, prof.isEmpty() ? QStringLiteral("Perfiles ▾") : QStringLiteral("Perfil: %1 ▾").arg(prof.left(16)), QStringLiteral("lay:profiles"), !prof.isEmpty());
         return y + 34;
     }
 
@@ -1806,9 +1822,11 @@ void StatsWidget::refresh()
     d.studyWeek = stats::totals(*m_db, fmt::mondayOf(d.today), d.today, d.filter, now).study;
     d.sessions = insights::sessions(*m_db, d.from, qMin(d.to, now.date().addDays(1)), d.filter);
     d.simple = !m_db->setting("stats_advanced", 0).toBool();
+    d.profile = m_db->setting("stats_profile_active", "").toString();
     migrateGrid();
     migrateGridFine();
     migrateGridTidy();
+    migrateDayGoalCard();
     d.grid = parseGrid(m_db->setting(gridKey(d.simple)).toString(), d.simple);
     if (!m_db->setting("stats_paused_migrated", 0).toBool()) {   // beta 19: la tarjeta nueva aparece junto a «Tiempo muerto»
         for (bool sm : {true, false}) {
@@ -1851,6 +1869,23 @@ void StatsWidget::refresh()
                 if (parsed.timeMode) g.missing = qMax<qint64>(0, g.target - g.studied);
                 g.met = parsed.timeMode ? g.studied >= g.target : goals::allDone(fills);
                 d.goals.insert(day, g);
+            }
+        }
+    }
+    {   // beta 39: objetivo de hoy
+        const auto rule = goals::resolve(m_db->goals(), d.today);
+        if (rule && !rule->spec.isEmpty()) {
+            const auto parsed = goals::parse(rule->spec, m_db->setting("work_min", 25).toInt());
+            if (parsed.ok) {
+                QHash<qint64, qint64> by;
+                for (const Pomodoro& p : m_db->pomodorosBetween(d.today, d.today)) by[p.folderId] += p.studiedSec;
+                const auto fills = goals::fillByActivity(parsed, by, tree);
+                d.dayGoal.target = qint64(parsed.totalMin) * 60;
+                for (qint64 v : by) d.dayGoal.studied += v;
+                for (int i = 0; i < fills.size(); ++i) d.dayGoal.missing += qint64((1.0 - qMin(1.0, fills[i])) * parsed.blocks[i] * 60);
+                if (parsed.timeMode) d.dayGoal.missing = qMax<qint64>(0, d.dayGoal.target - d.dayGoal.studied);
+                d.dayGoal.met = parsed.timeMode ? d.dayGoal.studied >= d.dayGoal.target : goals::allDone(fills);
+                d.hasDayGoal = d.dayGoal.target > 0;
             }
         }
     }
@@ -2033,6 +2068,10 @@ QString StatsWidget::tipFor(const QString& key) const
                    .arg(left == 1 ? "queda" : "quedan").arg(left).arg(d.bestStreak) + more;
     }
     if (key == "goals") return QStringLiteral("<b>Objetivos del período</b><br>Qué días se cumplió el objetivo y cuánto faltó en los que no.") + more;
+    if (key == "daygoal")
+        return d.hasDayGoal ? QStringLiteral("<b>Objetivo de hoy</b><br>Llevás %1 de %2%3.").arg(fmt::hours(d.dayGoal.studied), fmt::hours(d.dayGoal.target),
+                                                                                              d.dayGoal.met ? QStringLiteral(" · cumplido") : QStringLiteral(" · faltan %1").arg(fmt::hours(d.dayGoal.missing)))
+                            : QStringLiteral("<b>Objetivo de hoy</b><br>Hoy no hay objetivo cargado.");
     if (key == "startgoal")
         return QStringLiteral("<b>Arranque</b><br>Días en que arrancaste a la hora que te propusiste y hiciste lo mínimo (últimos 30 días).") + more;
     if (key == "mark") {
@@ -2131,11 +2170,77 @@ void StatsWidget::layoutAction(const QString& key)
         menu.exec(QCursor::pos());
         return;
     }
+    if (act == QLatin1String("profiles")) { profileMenu(); return; }
     if (act == QLatin1String("reset")) {   // vuelve a los lugares y tamaños de fábrica (con el resorte)
         m_db->setSetting(gridKey(simple), "");
         m_db->setSetting(cardsKey(simple), "");
         refresh();
     }
+}
+
+// Beta 39: perfiles de diseño. Cada perfil guarda las tarjetas y la grilla de las DOS vistas (simple y avanzada).
+static QJsonObject readProfiles(Database* db) { return QJsonDocument::fromJson(db->setting("stats_profiles", "{}").toString().toUtf8()).object(); }
+static void writeProfiles(Database* db, const QJsonObject& o) { db->setSetting("stats_profiles", QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact))); }
+
+void StatsWidget::saveProfile(const QString& name)
+{
+    QJsonObject o = readProfiles(m_db);
+    QJsonObject p;
+    for (bool simple : {true, false}) {
+        p[simple ? "gs" : "ga"] = m_db->setting(gridKey(simple), "").toString();
+        p[simple ? "cs" : "ca"] = m_db->setting(cardsKey(simple), "").toString();
+    }
+    o[name] = p;
+    writeProfiles(m_db, o);
+    m_db->setSetting("stats_profile_active", name);
+}
+
+void StatsWidget::profileMenu()
+{
+    QJsonObject o = readProfiles(m_db);
+    const QString active = m_db->setting("stats_profile_active", "").toString();
+    QMenu menu(this);
+    QStringList names = o.keys();
+    names.sort(Qt::CaseInsensitive);
+    for (const QString& n : names) {
+        QAction* a = menu.addAction(n);
+        a->setCheckable(true);
+        a->setChecked(n == active);
+        connect(a, &QAction::triggered, this, [this, n] {
+            const QJsonObject p = readProfiles(m_db).value(n).toObject();
+            for (bool simple : {true, false}) {
+                m_db->setSetting(gridKey(simple), p.value(simple ? "gs" : "ga").toString());
+                m_db->setSetting(cardsKey(simple), p.value(simple ? "cs" : "ca").toString());
+            }
+            m_db->setSetting("stats_profile_active", n);
+            refresh();
+        });
+    }
+    if (!names.isEmpty()) menu.addSeparator();
+    menu.addAction(QStringLiteral("Guardar el diseño actual como…"), this, [this] {
+        bool ok = false;
+        const QString n = QInputDialog::getText(this, QStringLiteral("Nuevo perfil"), QStringLiteral("Nombre del perfil:"), QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || n.isEmpty()) return;
+        if (readProfiles(m_db).contains(n) &&
+            QMessageBox::question(this, QStringLiteral("Perfil existente"), QStringLiteral("Ya hay un perfil «%1». ¿Lo reemplazo con el diseño actual?").arg(n)) != QMessageBox::Yes) return;
+        saveProfile(n);
+        refresh();
+    });
+    if (!active.isEmpty() && o.contains(active))
+        menu.addAction(QStringLiteral("Actualizar «%1» con el diseño actual").arg(active), this, [this, active] { saveProfile(active); refresh(); });
+    if (!names.isEmpty()) {
+        QMenu* del = menu.addMenu(QStringLiteral("Borrar perfil"));
+        for (const QString& n : names)
+            del->addAction(n, this, [this, n] {
+                if (QMessageBox::question(this, QStringLiteral("Borrar perfil"), QStringLiteral("¿Borro el perfil «%1»?").arg(n)) != QMessageBox::Yes) return;
+                QJsonObject cur = readProfiles(m_db);
+                cur.remove(n);
+                writeProfiles(m_db, cur);
+                if (m_db->setting("stats_profile_active", "").toString() == n) m_db->setSetting("stats_profile_active", "");
+                refresh();
+            });
+    }
+    menu.exec(QCursor::pos());
 }
 
 // Mejoras 7.0: el formato viejo (paneles hero / chips / chart / folders con S-M-L) pasa a la grilla:
@@ -2168,6 +2273,22 @@ void StatsWidget::migrateGrid()
     }
     m_db->setSetting("stats_grid_migrated", 1);
     m_db->setSetting("stats_grid_fine", 1);   // lo recién armado ya está en la grilla fina
+}
+
+// Beta 39: la tarjeta «Objetivo de hoy» se suma una sola vez a lo que ya tenías armado (va al primer hueco libre).
+void StatsWidget::migrateDayGoalCard()
+{
+    if (m_db->setting("stats_daygoal_added", 0).toBool()) return;
+    for (bool simple : {true, false}) {
+        const QString raw = m_db->setting(cardsKey(simple), "").toString();
+        if (raw.isEmpty()) continue;   // sin personalizar: ya viene con los valores por defecto
+        QSet<QString> cs = parseCards(raw, simple);
+        cs.insert("daygoal");
+        QStringList l;
+        for (const QString& id : allCards()) if (cs.contains(id)) l << id;
+        m_db->setSetting(cardsKey(simple), l.join(','));
+    }
+    m_db->setSetting("stats_daygoal_added", 1);
 }
 
 // Beta 29: la grilla pasó de 12 columnas x 32 px a 48 x 8 px (cada paso viejo = 4 nuevos).
@@ -2376,6 +2497,12 @@ void StatsWidget::showDetail(const QString& key)
                                 : today ? QStringLiteral("en curso · faltan %1").arg(fmt::hours(it->missing)) : QStringLiteral("faltaron %1").arg(fmt::hours(it->missing)));
         }
         html = para(QStringLiteral("<b>%1 de %2</b> días cumplidos%3").arg(met).arg(n).arg(n ? QStringLiteral(" (%1 %)").arg(qRound(100.0 * met / n)) : QString())) + table(rows);
+    } else if (key == "daygoal") {
+        title = QStringLiteral("Objetivo de hoy");
+        html = d.hasDayGoal ? para(QStringLiteral("Llevás <b>%1</b> de <b>%2</b>%3.").arg(fmt::hours(d.dayGoal.studied), fmt::hours(d.dayGoal.target),
+                                                                                       d.dayGoal.met ? QStringLiteral(" · <span style='color:%1'>cumplido</span>").arg(theme::breakAccent.name())
+                                                                                                     : QStringLiteral(" · faltan %1").arg(fmt::hours(d.dayGoal.missing))))
+                            : para(QStringLiteral("Hoy no hay objetivo cargado."));
     } else if (key == "startgoal") {
         title = QStringLiteral("Arranque · últimos 30 días");
         for (const auto& r : d.startRows) rows << row(cap(fmt::shortDate(r.first)), r.second.section(QStringLiteral(" · "), 0, 0), r.second.section(QStringLiteral(" · "), 1));

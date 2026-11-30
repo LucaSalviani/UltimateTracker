@@ -166,3 +166,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 38):** en el panel del objetivo hay un botón *↺ Repetir el de ayer* que copia y guarda el objetivo del día anterior para el día que estás mirando.
 
 - **Novedades (beta 39):** el informe completo trae el uso de programas (sección en el HTML y `programas.csv`; `dias.csv` suma el programa más usado de cada día); en Estadísticas › Evolución hay una tarjeta «Programas más usados». En el celu, «Repetir el de ayer» en el objetivo y el próximo pomodoro/fantasmas con el resto al final de la cola.
+
+- **Novedades (beta 40):** nueva tarjeta *Objetivo de hoy* (barra de progreso hacia el objetivo del día) y, en Personalizar estadísticas, el botón *Perfiles ▾* para guardar, cargar, actualizar y borrar diseños completos (tarjetas y posiciones de la vista simple y la avanzada).
