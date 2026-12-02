@@ -12,7 +12,8 @@ namespace notebook {
 struct Page {
     qint64  id = 0;
     QString title;
-    QString body;
+    QString body;   // texto plano (búsqueda, exportar, informe)
+    QString html;   // con formato (negrita, colores…); vacío = solo el texto plano
     bool    pinned = false;
     qint64  createdAt = 0, updatedAt = 0;   // segundos epoch
 };

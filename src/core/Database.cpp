@@ -165,6 +165,7 @@ bool Database::migrate()
     if (version < 9) addColumnIfMissing("pomodoros", "manual", "INTEGER NOT NULL DEFAULT 0");  // Mejoras 4.0: marcado a mano
     if (version < 9) addColumnIfMissing("days", "note", "TEXT NOT NULL DEFAULT ''");           // Mejoras 4.0: diario
     if (version < 9) addColumnIfMissing("days", "mood", "INTEGER NOT NULL DEFAULT 0");
+    addColumnIfMissing("notebook_pages", "html", "TEXT NOT NULL DEFAULT ''");   // beta 45: libreta con formato (sin subir el esquema)
     setupSync(version < 7);   // Celu: ids globales y registro de cambios para sincronizar
     if (version < kSchemaVersion) exec(QString("PRAGMA user_version = %1").arg(kSchemaVersion));
     return true;

@@ -772,6 +772,9 @@ private slots:
         a.body = "- [x] leer apunte";
         notebook::save(db, a);
         QCOMPARE(notebook::get(db, ia).body, QString("- [x] leer apunte"));
+        a.html = "<p><b>negrita</b></p>";
+        notebook::save(db, a);
+        QCOMPARE(notebook::get(db, ia).html, QString("<p><b>negrita</b></p>"));   // el formato se guarda aparte del texto plano
         QVERIFY(notebook::exportText(notebook::pages(db)).contains("Ideas"));
         notebook::remove(db, ia);
         QCOMPARE(notebook::pages(db).size(), 1);
