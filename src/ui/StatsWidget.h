@@ -67,7 +67,6 @@ private:
     QScrollArea*   m_scroll = nullptr;
     QScrollArea*   m_evoScroll = nullptr;
     QPushButton*   m_monthBtn = nullptr;
-    QPushButton*   m_scaleBtn = nullptr;   // beta 46: escala libre / fija del gráfico de horas por día
     QPushButton*   m_viewBtn = nullptr;   // Mejoras 4.1: simple / avanzada
     bool           m_editing = false;
     void           layoutAction(const QString& key);

@@ -1134,6 +1134,26 @@ private:
     double paintBars(QPainter& p, double L, double y, double W)
     {
         sectionTitle(p, L, y, QStringLiteral("Horas por día"));
+        // Beta 46: «Comparar semanas/meses» = misma escala en todos los gráficos (3 h miden lo mismo siempre).
+        {
+            p.setFont(theme::uiFont(9, QFont::DemiBold));
+            const double tw = QFontMetricsF(p.font()).horizontalAdvance(QStringLiteral("HORAS POR DÍA"));
+            p.setFont(theme::uiFont(8));
+            const QString txt = QStringLiteral("%1⇅ Comparar %2").arg(data.fixedScale ? QStringLiteral("✓ ") : QString(), data.period == StatsWidget::Period::Month ? QStringLiteral("meses") : QStringLiteral("semanas"));
+            const QRectF chip(L + tw + 12, y - 1, QFontMetricsF(p.font()).horizontalAdvance(txt) + 18, 19);
+            p.setPen(data.fixedScale ? QPen(theme::textDim, 1) : Qt::NoPen);
+            p.setBrush(data.fixedScale ? theme::surfaceHi : theme::surface);
+            p.drawRoundedRect(chip, 9.5, 9.5);
+            p.setPen(data.fixedScale ? theme::text : theme::textDim);
+            p.drawText(chip, Qt::AlignCenter, txt);
+            if (!data.editing) zone(chip, QStringLiteral("scale"), p);
+            if (data.fixedScale && data.scaleRef > 0) {
+                p.setFont(theme::uiFont(7.5));
+                p.setPen(theme::textFaint);
+                p.drawText(QRectF(chip.right() + 8, chip.top(), 200, chip.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                           QStringLiteral("barra entera = %1").arg(fmt::duration(int(data.scaleRef))));
+            }
+        }
         y += 24;
         const int n = int(data.from.daysTo(data.to)) + 1;
         const double chartH = plotH();
@@ -1613,16 +1633,6 @@ StatsWidget::StatsWidget(Database* db, QWidget* parent)
         fade::cross(m_canvas, 150);
         refresh();
     });
-    // Beta 46: escala libre (cada semana se ajusta a sus propias horas) o fija (todas comparables entre sí).
-    m_scaleBtn = new QPushButton(this);
-    m_scaleBtn->setCursor(Qt::PointingHandCursor);
-    m_scaleBtn->setToolTip(QStringLiteral("Escala del gráfico de horas por día:\n• libre: cada semana usa su propio máximo\n• fija: el mismo tamaño para las mismas horas en todas las semanas, para compararlas"));
-    connect(m_scaleBtn, &QPushButton::clicked, this, [this] {
-        m_db->setSetting("stats_fixed_scale", m_db->setting("stats_fixed_scale", 0).toBool() ? 0 : 1);
-        fade::cross(m_canvas, 150);
-        refresh();
-    });
-    top->insertWidget(top->indexOf(m_folder), m_scaleBtn);
     top->insertWidget(top->indexOf(m_folder), m_monthBtn);
     top->insertWidget(top->indexOf(m_folder) + 1, m_viewBtn);
 
@@ -1804,8 +1814,6 @@ void StatsWidget::refresh()
     const qint64 filterId = m_folder->currentData().toLongLong();
 
     // Mejoras 4.0: la vista Evolución tiene su propio lienzo (sin flechas de período).
-    m_scaleBtn->setVisible(m_period == Period::Week || m_period == Period::Month);
-    m_scaleBtn->setText(m_db->setting("stats_fixed_scale", 0).toBool() ? QStringLiteral("⇅ Fija") : QStringLiteral("⇅ Libre"));
     m_monthBtn->setVisible(m_period == Period::Month);
     m_monthBtn->setText(rolling() ? QStringLiteral("30 días") : QStringLiteral("Calendario"));
     const bool advanced = m_db->setting("stats_advanced", 0).toBool();
@@ -2071,6 +2079,8 @@ QString StatsWidget::tipFor(const QString& key) const
     const StatsData& d = m_canvas->data;
     const QString more = QStringLiteral("<br><span style='color:%1'>Click para ver el detalle</span>").arg(theme::textDim.name());
     const int days = int(d.from.daysTo(qMin(d.to, d.today))) + 1;
+    if (key == QLatin1String("scale"))
+        return QStringLiteral("Comparar: todos los gráficos usan la misma escala, así las mismas horas miden lo mismo en todas las semanas y meses.");
     if (key.startsWith(QLatin1String("day:"))) {
         const QDate day = fmt::fromDayKey(key.mid(4));
         return dayHtml(day, true) + QString(more).replace(QStringLiteral("Click para ver el detalle"), QStringLiteral("Click para abrir este día"));
@@ -2355,6 +2365,11 @@ void StatsWidget::migrateGridTidy()
 void StatsWidget::showDetail(const QString& key)
 {
     if (key.startsWith(QLatin1String("lay:")) || key.startsWith(QLatin1String("card:"))) { layoutAction(key); return; }
+    if (key == QLatin1String("scale") && !m_editing) {   // beta 46: «Comparar semanas»
+        m_db->setSetting("stats_fixed_scale", m_db->setting("stats_fixed_scale", 0).toBool() ? 0 : 1);
+        refresh();
+        return;
+    }
     if (m_editing) return;   // editando, un click no abre detalles
     if (key == QLatin1String("folders:pick")) { pickFolders(); return; }
     const StatsData& d = m_canvas->data;
