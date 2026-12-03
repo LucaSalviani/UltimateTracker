@@ -186,3 +186,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 47):** el botón de escala pasó adentro del gráfico: la pastilla **⇅ Comparar semanas** (o *meses*), a la derecha del título «Horas por día». Prendida (con tilde), todas las semanas usan la misma escala y se ve «barra entera = …».
 
 - **Novedades (beta 48):** la pastilla del gráfico se llama **Cambiar escala** (flechita vertical + texto, sin tilde). Prendida se rellena; apagada es gris. Mismo funcionamiento: con la misma escala, las mismas horas miden lo mismo en todas las semanas.
+
+- **Novedades (beta 49):** el ícono de *Cambiar escala* es ahora una reglita fina.

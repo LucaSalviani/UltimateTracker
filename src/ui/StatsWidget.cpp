@@ -1150,13 +1150,15 @@ private:
             p.setBrush(on ? theme::surfaceHi : theme::surface);
             p.drawRoundedRect(chip.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
             const QColor ink = on ? theme::text : theme::textDim;
-            // Ícono: flecha doble vertical, dibujada a mano (los glifos «⇅» salían pixelados)
-            const double cx = chip.left() + 12 + 3, cy = chip.center().y();
-            p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            // Ícono: una reglita vertical (línea fina con marcas) = «escala». Dibujada a mano, trazo fino.
+            const double ix = chip.left() + 12 + 1.5, cy = chip.center().y();
+            p.setPen(QPen(ink, 1.1, Qt::SolidLine, Qt::RoundCap));
             p.setBrush(Qt::NoBrush);
-            p.drawLine(QPointF(cx, cy - 4.5), QPointF(cx, cy + 4.5));
-            p.drawPolyline(QPolygonF{{cx - 2.6, cy - 2.0}, {cx, cy - 4.6}, {cx + 2.6, cy - 2.0}});
-            p.drawPolyline(QPolygonF{{cx - 2.6, cy + 2.0}, {cx, cy + 4.6}, {cx + 2.6, cy + 2.0}});
+            p.drawLine(QPointF(ix, cy - 5), QPointF(ix, cy + 5));
+            for (int i = 0; i < 5; ++i) {
+                const double ty = cy - 5 + i * 2.5;
+                p.drawLine(QPointF(ix, ty), QPointF(ix + (i % 2 == 0 ? 6.0 : 3.5), ty));
+            }
             p.setPen(ink);
             p.drawText(QRectF(chip.left() + 12 + 9 + 4, chip.top(), textW + 8, chip.height()), Qt::AlignLeft | Qt::AlignVCenter, txt);
             p.restore();
