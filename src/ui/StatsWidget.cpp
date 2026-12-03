@@ -1134,25 +1134,33 @@ private:
     double paintBars(QPainter& p, double L, double y, double W)
     {
         sectionTitle(p, L, y, QStringLiteral("Horas por día"));
-        // Beta 46: «Comparar semanas/meses» = misma escala en todos los gráficos (3 h miden lo mismo siempre).
+        // Beta 46: «Cambiar escala» = la misma escala en todos los gráficos (3 h miden lo mismo siempre).
+        // Apagada es gris y discreta; prendida se rellena y el texto sube de tono. Todo con antialiasing.
         {
+            p.save();
+            p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
             p.setFont(theme::uiFont(9, QFont::DemiBold));
             const double tw = QFontMetricsF(p.font()).horizontalAdvance(QStringLiteral("HORAS POR DÍA"));
             p.setFont(theme::uiFont(8));
-            const QString txt = QStringLiteral("%1⇅ Comparar %2").arg(data.fixedScale ? QStringLiteral("✓ ") : QString(), data.period == StatsWidget::Period::Month ? QStringLiteral("meses") : QStringLiteral("semanas"));
-            const QRectF chip(L + tw + 12, y - 1, QFontMetricsF(p.font()).horizontalAdvance(txt) + 18, 19);
-            p.setPen(data.fixedScale ? QPen(theme::textDim, 1) : Qt::NoPen);
-            p.setBrush(data.fixedScale ? theme::surfaceHi : theme::surface);
-            p.drawRoundedRect(chip, 9.5, 9.5);
-            p.setPen(data.fixedScale ? theme::text : theme::textDim);
-            p.drawText(chip, Qt::AlignCenter, txt);
+            const QString txt = QStringLiteral("Cambiar escala");
+            const double textW = QFontMetricsF(p.font()).horizontalAdvance(txt);
+            const QRectF chip(L + tw + 12, y - 1, 12 + 9 + 6 + textW + 12, 20);
+            const bool on = data.fixedScale;
+            p.setPen(on ? QPen(theme::textFaint, 1) : Qt::NoPen);
+            p.setBrush(on ? theme::surfaceHi : theme::surface);
+            p.drawRoundedRect(chip.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+            const QColor ink = on ? theme::text : theme::textDim;
+            // Ícono: flecha doble vertical, dibujada a mano (los glifos «⇅» salían pixelados)
+            const double cx = chip.left() + 12 + 3, cy = chip.center().y();
+            p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.drawLine(QPointF(cx, cy - 4.5), QPointF(cx, cy + 4.5));
+            p.drawPolyline(QPolygonF{{cx - 2.6, cy - 2.0}, {cx, cy - 4.6}, {cx + 2.6, cy - 2.0}});
+            p.drawPolyline(QPolygonF{{cx - 2.6, cy + 2.0}, {cx, cy + 4.6}, {cx + 2.6, cy + 2.0}});
+            p.setPen(ink);
+            p.drawText(QRectF(chip.left() + 12 + 9 + 4, chip.top(), textW + 8, chip.height()), Qt::AlignLeft | Qt::AlignVCenter, txt);
+            p.restore();
             if (!data.editing) zone(chip, QStringLiteral("scale"), p);
-            if (data.fixedScale && data.scaleRef > 0) {
-                p.setFont(theme::uiFont(7.5));
-                p.setPen(theme::textFaint);
-                p.drawText(QRectF(chip.right() + 8, chip.top(), 200, chip.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                           QStringLiteral("barra entera = %1").arg(fmt::duration(int(data.scaleRef))));
-            }
         }
         y += 24;
         const int n = int(data.from.daysTo(data.to)) + 1;
@@ -2080,7 +2088,7 @@ QString StatsWidget::tipFor(const QString& key) const
     const QString more = QStringLiteral("<br><span style='color:%1'>Click para ver el detalle</span>").arg(theme::textDim.name());
     const int days = int(d.from.daysTo(qMin(d.to, d.today))) + 1;
     if (key == QLatin1String("scale"))
-        return QStringLiteral("Comparar: todos los gráficos usan la misma escala, así las mismas horas miden lo mismo en todas las semanas y meses.");
+        return QStringLiteral("Escala del gráfico de horas por día:<br>• libre: cada semana usa su propio máximo<br>• misma escala: las mismas horas miden lo mismo en todas las semanas, para compararlas");
     if (key.startsWith(QLatin1String("day:"))) {
         const QDate day = fmt::fromDayKey(key.mid(4));
         return dayHtml(day, true) + QString(more).replace(QStringLiteral("Click para ver el detalle"), QStringLiteral("Click para abrir este día"));
