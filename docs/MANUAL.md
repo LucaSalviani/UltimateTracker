@@ -180,3 +180,5 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 44):** el panel del objetivo ya no repite «15 pomodoros · 7h30» arriba de «7h30 de estudio · con recreos»: entra más sin scroll.
 
 - **Novedades (beta 45):** la Libreta es ahora un bloc de notas: el texto ocupa toda la aleta y scrollea sin límite, con una barra de una línea arriba (🔍 buscar, selector de página, ＋ página nueva, ⋯ más) y una barra de formato (negrita, cursiva, subrayado, tachado, color, resaltado, tamaño, viñetas, casillas). La búsqueda (Ctrl+F) recorre todas las páginas y salta al lugar. Recuerda la página y dónde dejaste el cursor.
+
+- **Novedades (beta 46):** la tarjeta *Estudio* muestra también el total de la semana anterior («sem. ant. 12h15 · faltan 3h10») para competir semana a semana. En Estadísticas (Semana y Mes) hay un botón **⇅ Libre / ⇅ Fija**: con *Fija*, el gráfico de horas por día usa la misma escala en todas las semanas (3 h miden lo mismo hoy que la semana pasada) para poder comparar a ojo.

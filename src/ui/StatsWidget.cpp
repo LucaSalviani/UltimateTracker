@@ -62,6 +62,9 @@ struct StatsData {
     StatsWidget::Period period = StatsWidget::Period::Week;
     QDate from, to, today;
     stats::Totals totals;
+    qint64 studyPrevWeek = 0;   // beta 46: semana anterior completa (para competir semana a semana)
+    qint64 scaleRef = 0;        // beta 46: con «escala fija», el mayor día (o objetivo) de todo el historial
+    bool fixedScale = false;
     qint64 studyToday = 0, studyYesterday = 0, studyWeek = 0;   // beta 33: tarjeta Estudio (siempre del día de hoy y la semana en curso)
     QMap<QDate, qint64> byDay;
     QVector<insights::Session> sessions;           // Mejoras 5.1
@@ -813,7 +816,7 @@ private:
             p.restore();
         };
         if (id == QLatin1String("streak")) scaled(240, 92, false, [&](const QRectF& ir) { paintStreak(p, ir); });
-        else if (id == QLatin1String("study")) scaled(180, 100, false, [&](const QRectF& ir) { paintStudy(p, ir, id); });
+        else if (id == QLatin1String("study")) scaled(180, 116, false, [&](const QRectF& ir) { paintStudy(p, ir, id); });
         else if (id == QLatin1String("records")) scaled(310, 92, false, [&](const QRectF& ir) { paintRecords(p, ir); });
         else if (id == QLatin1String("chart")) {
             m_plotH = qMax(50.0, r.height() - 24 - 40);
@@ -958,18 +961,24 @@ private:
         p.drawText(r.adjusted(14, 10, -8, 0), Qt::AlignLeft | Qt::AlignTop, QFontMetrics(p.font()).elidedText(data.studyLabel, Qt::ElideRight, int(r.width() - 22)));
         p.setPen(theme::text);
         p.setFont(italic(theme::uiFont(20, QFont::DemiBold)));
-        p.drawText(r.adjusted(14, 0, -8, -40), Qt::AlignLeft | Qt::AlignBottom, fmt::hours(data.totals.study));
+        p.drawText(r.adjusted(14, 0, -8, -56), Qt::AlignLeft | Qt::AlignBottom, fmt::hours(data.totals.study));
         QString l1 = QStringLiteral("hoy %1").arg(fmt::hours(data.studyToday));
         if (data.period != StatsWidget::Period::Week) l1 += QStringLiteral(" · semana %1").arg(fmt::hours(data.studyWeek));
         p.setFont(theme::uiFont(8.5));
         p.setPen(theme::textDim);
-        p.drawText(r.adjusted(14, 0, -8, -22), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l1, Qt::ElideRight, int(r.width() - 22)));
+        p.drawText(r.adjusted(14, 0, -8, -38), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l1, Qt::ElideRight, int(r.width() - 22)));
+        // Más chico y en gris: lo de ayer y la semana pasada, para superarlos.
         QString l2 = QStringLiteral("ayer %1").arg(fmt::hours(data.studyYesterday));
         if (data.studyYesterday > 0)
             l2 += data.studyToday > data.studyYesterday ? QStringLiteral(" · superado") : QStringLiteral(" · te faltan %1").arg(fmt::duration(int(data.studyYesterday - data.studyToday)));
         p.setFont(theme::uiFont(7.5));
         p.setPen(theme::textFaint);
-        p.drawText(r.adjusted(14, 0, -8, -8), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l2, Qt::ElideRight, int(r.width() - 22)));
+        p.drawText(r.adjusted(14, 0, -8, -23), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l2, Qt::ElideRight, int(r.width() - 22)));
+        if (data.studyPrevWeek > 0) {
+            QString l3 = QStringLiteral("sem. ant. %1").arg(fmt::hours(data.studyPrevWeek));
+            l3 += data.studyWeek > data.studyPrevWeek ? QStringLiteral(" · superada") : QStringLiteral(" · faltan %1").arg(fmt::duration(int(data.studyPrevWeek - data.studyWeek)));
+            p.drawText(r.adjusted(14, 0, -8, -8), Qt::AlignLeft | Qt::AlignBottom, QFontMetrics(p.font()).elidedText(l3, Qt::ElideRight, int(r.width() - 22)));
+        }
         zone(r, key, p);
         xButton(p, r, key);
     }
@@ -1132,6 +1141,7 @@ private:
         const double slot = W / n;
         const double bw = qMax(3.0, slot * 0.62);
         qint64 maxV = 3600;
+        if (data.fixedScale) maxV = qMax(maxV, data.scaleRef);   // beta 46: misma escala en todas las semanas/meses
         for (auto v : data.byDay) maxV = qMax(maxV, v);
         for (const auto& g : data.goals) maxV = qMax(maxV, g.target);   // B2-3: que la rayita del objetivo entre
         const QDate last = qMin(data.to, data.today);
@@ -1603,6 +1613,16 @@ StatsWidget::StatsWidget(Database* db, QWidget* parent)
         fade::cross(m_canvas, 150);
         refresh();
     });
+    // Beta 46: escala libre (cada semana se ajusta a sus propias horas) o fija (todas comparables entre sí).
+    m_scaleBtn = new QPushButton(this);
+    m_scaleBtn->setCursor(Qt::PointingHandCursor);
+    m_scaleBtn->setToolTip(QStringLiteral("Escala del gráfico de horas por día:\n• libre: cada semana usa su propio máximo\n• fija: el mismo tamaño para las mismas horas en todas las semanas, para compararlas"));
+    connect(m_scaleBtn, &QPushButton::clicked, this, [this] {
+        m_db->setSetting("stats_fixed_scale", m_db->setting("stats_fixed_scale", 0).toBool() ? 0 : 1);
+        fade::cross(m_canvas, 150);
+        refresh();
+    });
+    top->insertWidget(top->indexOf(m_folder), m_scaleBtn);
     top->insertWidget(top->indexOf(m_folder), m_monthBtn);
     top->insertWidget(top->indexOf(m_folder) + 1, m_viewBtn);
 
@@ -1784,6 +1804,8 @@ void StatsWidget::refresh()
     const qint64 filterId = m_folder->currentData().toLongLong();
 
     // Mejoras 4.0: la vista Evolución tiene su propio lienzo (sin flechas de período).
+    m_scaleBtn->setVisible(m_period == Period::Week || m_period == Period::Month);
+    m_scaleBtn->setText(m_db->setting("stats_fixed_scale", 0).toBool() ? QStringLiteral("⇅ Fija") : QStringLiteral("⇅ Libre"));
     m_monthBtn->setVisible(m_period == Period::Month);
     m_monthBtn->setText(rolling() ? QStringLiteral("30 días") : QStringLiteral("Calendario"));
     const bool advanced = m_db->setting("stats_advanced", 0).toBool();
@@ -1820,6 +1842,18 @@ void StatsWidget::refresh()
     d.studyToday = stats::totals(*m_db, d.today, d.today, d.filter, now).study;
     d.studyYesterday = stats::totals(*m_db, d.today.addDays(-1), d.today.addDays(-1), d.filter, now).study;
     d.studyWeek = stats::totals(*m_db, fmt::mondayOf(d.today), d.today, d.filter, now).study;
+    d.studyPrevWeek = stats::totals(*m_db, fmt::mondayOf(d.today).addDays(-7), fmt::mondayOf(d.today).addDays(-1), d.filter, now).study;
+    // Escala fija: el mayor día de todo el historial (y el mayor objetivo cargado) es la barra entera, así 3 h de
+    // una semana miden lo mismo que 3 h de otra.
+    d.fixedScale = m_db->setting("stats_fixed_scale", 0).toBool();
+    if (d.fixedScale && (m_period == Period::Week || m_period == Period::Month)) {
+        for (qint64 v : stats::studyByDay(*m_db, QDate(2000, 1, 1), d.today, d.filter)) d.scaleRef = qMax(d.scaleRef, v);
+        const int pm = m_db->setting("work_min", 25).toInt();
+        for (const auto& rule : m_db->goals()) {
+            const auto parsed = goals::parse(rule.spec, pm);
+            if (parsed.ok) d.scaleRef = qMax(d.scaleRef, qint64(parsed.totalMin) * 60);
+        }
+    }
     d.sessions = insights::sessions(*m_db, d.from, qMin(d.to, now.date().addDays(1)), d.filter);
     d.simple = !m_db->setting("stats_advanced", 0).toBool();
     d.profile = m_db->setting("stats_profile_active", "").toString();
