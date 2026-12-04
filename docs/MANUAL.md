@@ -99,7 +99,7 @@
 - **Avisos en cola**: no se pisan ni tapan el *Deshacer*, y duran menos. Los avisos automáticos ya no te sacan el foco ni activan teclas sueltas.
 - **Próximo pomodoro**: arranca con los minutos del próximo cuadradito fantasma (si faltan 16, 16).
 - **Click derecho en un fantasma › marcar a mano** usa su duración y actividad.
-- **Estadísticas**: racha grande, *Foco %*, actividades acotadas con selector, y en Mes podés alternar *Calendario* y *Últimos 30 días* (el default se elige en Ajustes).
+- **Estadísticas**: racha grande, *Foco %*, actividades acotadas con selector, y en Mes podés alternar *Calendario* y los últimos 30, 60, 90, 180 o 365 días (botón junto a la actividad; el default se elige en Ajustes).
 - **Evolución** con fichas de variación contra el período anterior de igual largo (ver beta 11).
 - **Barra de arriba** más simple: el tamaño de los cuadraditos se elige en ⋯ › *Tamaño de los cuadraditos*. Los botones de acercar y alejar la vista siguen en la barra.
 

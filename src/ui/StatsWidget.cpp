@@ -1169,7 +1169,7 @@ private:
         const double chartH = plotH();
         const double labelRoom = 18;   // espacio para el número arriba de la barra
         const double slot = W / n;
-        const double bw = qMax(3.0, slot * 0.62);
+        const double bw = slot < 5 ? qMax(1.0, slot * 0.7) : qMax(3.0, slot * 0.62);   // beta 55: ventanas largas, barras finitas
         qint64 maxV = 3600;
         if (data.fixedScale) maxV = qMax(maxV, data.scaleRef);   // beta 46: misma escala en todas las semanas/meses
         for (auto v : data.byDay) maxV = qMax(maxV, v);
@@ -1204,7 +1204,7 @@ private:
             p.setBrush(d == data.today ? statsInk() : theme::mix(theme::surface, statsInk(), k));
             if (data.goals.value(d).met) p.setBrush(d == data.today ? theme::breakAccent : theme::mix(theme::surface, theme::breakAccent, weekend ? 0.5 : 0.78));
             if (v > 0) p.drawRoundedRect(r, 2, 2);
-            if (data.goals.contains(d)) {   // B2-3: rayita a la altura del objetivo
+            if (data.goals.contains(d) && slot >= 6) {   // B2-3: rayita a la altura del objetivo (no en ventanas muy largas)
                 const double gy = y + chartH - (chartH - labelRoom) * double(data.goals.value(d).target) / maxV;
                 p.setPen(QPen(theme::textDim, 1.5, Qt::SolidLine, Qt::FlatCap));
                 p.drawLine(QPointF(r.left() - 3, gy), QPointF(r.right() + 3, gy));
@@ -1224,8 +1224,16 @@ private:
                 p.drawText(col, Qt::AlignCenter, fmt::shortDate(d));
             } else {
                 if (slot >= 9) p.drawText(col, Qt::AlignCenter, QString(QLatin1Char(letters[d.dayOfWeek() - 1])));
-                const bool number = slot >= 17 || d.day() == 1 || d.day() % 5 == 0;
-                if (number) p.drawText(col.translated(0, 13), Qt::AlignCenter, QString::number(d.day()));
+                if (slot < 6) {   // beta 55: ventanas largas: solo el mes, el día 1 (y el año en enero)
+                    if (d.day() == 1) {
+                        QString m = QLocale(QLocale::Spanish).monthName(d.month(), QLocale::ShortFormat).remove('.');
+                        if (d.month() == 1) m += QStringLiteral(" ") + QString::number(d.year() % 100).rightJustified(2, '0').prepend('\'');
+                        p.drawText(QRectF(col.left() - 14, col.top(), 44, 13), Qt::AlignLeft | Qt::AlignVCenter, m);
+                    }
+                } else {
+                    const bool number = slot >= 17 || d.day() == 1 || d.day() % 5 == 0;
+                    if (number) p.drawText(col.translated(0, 13), Qt::AlignCenter, QString::number(d.day()));
+                }
             }
             zone(QRectF(L + i * slot, y - 4, slot, chartH + 36), QStringLiteral("day:") + fmt::dayKey(d), p);
         }
@@ -1636,10 +1644,30 @@ StatsWidget::StatsWidget(Database* db, QWidget* parent)
     // Mejoras 5.0: el mes puede ser el calendario o los últimos 30 días.
     m_monthBtn = new QPushButton(this);
     m_monthBtn->setCursor(Qt::PointingHandCursor);
-    m_monthBtn->setToolTip(QStringLiteral("Mes del calendario o últimos 30 días"));
+    m_monthBtn->setToolTip(QStringLiteral("Mes del calendario o últimos 30, 60, 90, 180 o 365 días"));
     connect(m_monthBtn, &QPushButton::clicked, this, [this] {
-        m_db->setSetting("month_mode", rolling() ? QStringLiteral("calendar") : QStringLiteral("rolling"));
-        if (rolling()) m_anchor = dayclock::today();   // los 30 días terminan hoy
+        QMenu menu(this);
+        QAction* cal = menu.addAction(QStringLiteral("Calendario"));
+        cal->setCheckable(true);
+        cal->setChecked(!rolling());
+        menu.addSeparator();
+        QVector<QAction*> acts;
+        for (const int n : {30, 60, 90, 180, 365}) {
+            QAction* a = menu.addAction(QStringLiteral("Últimos %1 días").arg(n));
+            a->setCheckable(true);
+            a->setChecked(rolling() && rollDays() == n);
+            a->setData(n);
+            acts << a;
+        }
+        QAction* pick = menu.exec(m_monthBtn->mapToGlobal(QPoint(0, m_monthBtn->height())));
+        if (!pick) return;
+        if (pick == cal) {
+            m_db->setSetting("month_mode", QStringLiteral("calendar"));
+        } else {
+            m_db->setSetting("month_mode", QStringLiteral("rolling"));
+            m_db->setSetting("month_days", pick->data().toInt());
+            m_anchor = dayclock::today();   // la ventana termina hoy
+        }
         fade::cross(m_canvas, 150);
         refresh();
     });
@@ -1689,7 +1717,7 @@ QDate StatsWidget::periodStart() const
     switch (m_period) {
     case Period::Day:   return m_anchor;
     case Period::Week:  return fmt::mondayOf(m_anchor);
-    case Period::Month: return rolling() ? m_anchor.addDays(-29) : QDate(m_anchor.year(), m_anchor.month(), 1);
+    case Period::Month: return rolling() ? m_anchor.addDays(-(rollDays() - 1)) : QDate(m_anchor.year(), m_anchor.month(), 1);
     case Period::Year:  return QDate(m_anchor.year(), 1, 1);
     case Period::Evolution: return m_anchor;
     }
@@ -1714,9 +1742,10 @@ QString StatsWidget::periodLabel() const
     case Period::Day:   return fmt::longDate(m_anchor);
     case Period::Week:  return fmt::weekRange(fmt::mondayOf(m_anchor));
     case Period::Month:
-        if (rolling()) {   // Mejoras 5.0: últimos 30 días hasta la fecha elegida
+        if (rolling()) {   // Mejoras 5.0: últimos N días hasta la fecha elegida
             const QLocale es(QLocale::Spanish);
-            return QStringLiteral("30 días · %1 – %2").arg(es.toString(m_anchor.addDays(-29), QStringLiteral("d MMM")).remove('.'), es.toString(m_anchor, QStringLiteral("d MMM")).remove('.'));
+            const QString f = rollDays() >= 180 ? QStringLiteral("d MMM yyyy") : QStringLiteral("d MMM");
+            return QStringLiteral("%1 días · %2 – %3").arg(rollDays()).arg(es.toString(m_anchor.addDays(-(rollDays() - 1)), f).remove('.'), es.toString(m_anchor, f).remove('.'));
         }
         return fmt::monthYear(m_anchor);
     case Period::Year:  return QString::number(m_anchor.year());
@@ -1730,7 +1759,7 @@ void StatsWidget::shift(int dir)
     switch (m_period) {
     case Period::Day:   m_anchor = m_anchor.addDays(dir); break;
     case Period::Week:  m_anchor = m_anchor.addDays(7 * dir); break;
-    case Period::Month: m_anchor = rolling() ? m_anchor.addDays(30 * dir) : m_anchor.addMonths(dir); break;
+    case Period::Month: m_anchor = rolling() ? m_anchor.addDays(rollDays() * dir) : m_anchor.addMonths(dir); break;
     case Period::Year:  m_anchor = m_anchor.addYears(dir); break;
     case Period::Evolution: return;
     }
@@ -1825,7 +1854,7 @@ void StatsWidget::refresh()
 
     // Mejoras 4.0: la vista Evolución tiene su propio lienzo (sin flechas de período).
     m_monthBtn->setVisible(m_period == Period::Month);
-    m_monthBtn->setText(rolling() ? QStringLiteral("30 días") : QStringLiteral("Calendario"));
+    m_monthBtn->setText(rolling() ? QStringLiteral("%1 días").arg(rollDays()) : QStringLiteral("Calendario"));
     const bool advanced = m_db->setting("stats_advanced", 0).toBool();
     m_viewBtn->setText(advanced ? QStringLiteral("Avanzada") : QStringLiteral("Simple"));
     m_periodGroup->button(int(Period::Evolution))->setVisible(advanced);   // la Evolución es de la vista avanzada

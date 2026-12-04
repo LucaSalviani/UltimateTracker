@@ -49,6 +49,8 @@ private:
     void rebuildFolderCombo();
     void pickFolders();   // Mejoras 5.0
     bool rolling() const { return m_db->setting("month_mode", "calendar").toString() == QLatin1String("rolling"); }
+    // Beta 55: cuántos días tiene la ventana «móvil» del Mes (30 por defecto; 30, 60, 90, 180 o 365).
+    int  rollDays() const { const int n = m_db->setting("month_days", 30).toInt(); return (n == 60 || n == 90 || n == 180 || n == 365) ? n : 30; }
     QDate periodStart() const;
     QDate periodEnd() const;
     QString periodLabel() const;
