@@ -54,6 +54,41 @@ Part partOf(const QString& raw)
 }
 } // namespace
 
+namespace {
+struct Sep { int breakMin = 0; int atMin = -1; bool ok = true; };
+
+// «|», «|60», «|1h», «|@13:00», «|60@13:00» (ya sin espacios).
+bool isSep(const QString& tok) { return tok.trimmed().startsWith('|'); }
+
+Sep sepOf(const QString& tok)
+{
+    Sep r;
+    QString t = tok.trimmed().mid(1);
+    t.remove(' ');
+    const int at = t.indexOf('@');
+    if (at >= 0) {
+        const QStringList hm = t.mid(at + 1).split(':');
+        const int h = hm.value(0).toInt(), m = hm.value(1).toInt();
+        if (hm.size() != 2 || h < 0 || h > 23 || m < 0 || m > 59) r.ok = false;
+        else r.atMin = h * 60 + m;
+        t = t.left(at);
+    }
+    if (!t.isEmpty()) {
+        r.breakMin = tokenMinutes(t);
+        if (r.breakMin <= 0 || r.breakMin > 600) r.ok = false;
+    }
+    return r;
+}
+
+QString sepText(const Sep& s)
+{
+    QString out = QStringLiteral("|");
+    if (s.breakMin > 0) out += QString::number(s.breakMin);
+    if (s.atMin >= 0) out += QStringLiteral("@%1:%2").arg(s.atMin / 60, 2, 10, QChar('0')).arg(s.atMin % 60, 2, 10, QChar('0'));
+    return out;
+}
+} // namespace
+
 Parsed parse(const QString& spec, int pomodoroMin)
 {
     Parsed out;
@@ -68,20 +103,31 @@ Parsed parse(const QString& spec, int pomodoroMin)
         out.blocks = QVector<int>(qMin(n, 60), len);
         out.folders = QVector<qint64>(out.blocks.size(), 0);
         out.sepBefore = QVector<bool>(out.blocks.size(), false);
+        out.sepBreakMin = QVector<int>(out.blocks.size(), 0);
+        out.sepAtMin = QVector<int>(out.blocks.size(), -1);
         out.ok = true;
         return out;
     }
     // Un «|» (separador visual) entre dos grupos se anota en el primer bloque que le sigue; al principio,
     // al final o repetido no cuenta. `parts()` los ignora, así que se recorre el texto aparte.
     bool pendingSep = false;
+    Sep pend;
     for (const QString& raw : s.split('+', Qt::SkipEmptyParts)) {
-        if (raw.trimmed() == QLatin1String("|")) { pendingSep = !out.blocks.isEmpty(); continue; }
+        if (isSep(raw)) {
+            pendingSep = !out.blocks.isEmpty();
+            pend = sepOf(raw);
+            if (!pend.ok) pend = Sep{};
+            continue;
+        }
         const Part pt = partOf(raw);
         if (pt.count <= 0 || pt.minutes <= 0) return Parsed{};
         for (int i = 0; i < pt.count && out.blocks.size() < 60; ++i) {
             out.blocks.append(pt.minutes);
             out.folders.append(pt.folder);
-            out.sepBefore.append(i == 0 && pendingSep);
+            const bool sp = i == 0 && pendingSep;
+            out.sepBefore.append(sp);
+            out.sepBreakMin.append(sp ? pend.breakMin : 0);
+            out.sepAtMin.append(sp ? pend.atMin : -1);
         }
         pendingSep = false;
         out.totalMin += pt.count * pt.minutes;
@@ -95,7 +141,7 @@ QVector<Part> parts(const QString& spec)
     QVector<Part> out;
     if (spec.startsWith(QLatin1String("t:"))) return out;
     for (const QString& raw : spec.split('+', Qt::SkipEmptyParts)) {
-        if (raw.trimmed() == QLatin1String("|")) continue;   // separador visual: no es un bloque
+        if (isSep(raw)) continue;   // separador: no es un bloque
         out.append(partOf(raw));
     }
     return out;
@@ -183,13 +229,28 @@ QString normalizeCombo(const QString& text)
     t.replace('*', 'x');
     t.replace(',', '+');
     t.replace(';', '+');
-    t.replace('|', QStringLiteral("+|+"));   // separador visual opcional (también vale «6x30 | 5x20»)
+    // Separador «|» con su recreo opcional pegado: «|60», «|1h», «|@13:00», «|60@13:00».
+    // Un número seguido de «x» es el grupo que sigue («| 5x20»), no la duración.
+    static const QRegularExpression sepRe(QStringLiteral("\\|\\s*((?:\\d+(?:h\\d{0,2})?(?![\\dxh]|\\s*x))?\\s*(?:@\\s*\\d{1,2}\\s*:\\s*\\d{2})?)"));
+    QString u;
+    int pos = 0;
+    for (auto it = sepRe.globalMatch(t); it.hasNext();) {
+        const auto m = it.next();
+        u += t.mid(pos, m.capturedStart() - pos);
+        u += QStringLiteral("+|") + m.captured(1) + QLatin1Char('+');
+        pos = int(m.capturedEnd());
+    }
+    t = u + t.mid(pos);
     QStringList parts;
     for (const QString& raw : t.split('+', Qt::SkipEmptyParts)) {
         const QString part = raw.trimmed();
         if (part.isEmpty()) continue;
-        if (part == QLatin1String("|")) {
-            if (!parts.isEmpty() && parts.last() != QLatin1String("|")) parts << QStringLiteral("|");   // solo entre grupos
+        if (part.startsWith('|')) {
+            const Sep sp = sepOf(part);
+            if (!sp.ok) return {};
+            if (parts.isEmpty()) continue;                                   // uno al principio no separa nada
+            if (parts.last().startsWith('|')) parts.removeLast();           // dos seguidos: queda el último
+            parts << sepText(sp);
             continue;
         }
         const QStringList nx = part.split('x');
@@ -203,7 +264,7 @@ QString normalizeCombo(const QString& text)
         if (count <= 0 || count > 40 || min <= 0 || min > 600) return {};
         parts << QStringLiteral("%1x%2").arg(count).arg(min);
     }
-    while (!parts.isEmpty() && parts.last() == QLatin1String("|")) parts.removeLast();   // uno al final no separa nada
+    while (!parts.isEmpty() && parts.last().startsWith('|')) parts.removeLast();   // uno al final no separa nada
     return parts.join('+');
 }
 
@@ -211,11 +272,12 @@ QString describe(const QString& spec)
 {
     if (spec.startsWith(QLatin1String("t:"))) return fmt::duration(spec.mid(2).toInt() * 60);
     QString s = spec;
-    static const QRegularExpression at(QStringLiteral("@\\d+"));
+    static const QRegularExpression at(QStringLiteral("@\\d+(?![\\d:])"));
     s.remove(at);
     s.replace('x', QChar(0x00d7));
     s.replace('+', QStringLiteral(" + "));
     s.replace(QStringLiteral(" + | + "), QStringLiteral("  |  "));
+    s.replace(QStringLiteral(" + |"), QStringLiteral("  |"));   // «|60@13:00» queda pegado: «6×30  |60@13:00 + 5×20»
     return s;
 }
 

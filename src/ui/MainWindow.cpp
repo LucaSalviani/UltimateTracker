@@ -1526,9 +1526,50 @@ void MainWindow::onTick()
 // ===========================================================================
 // Jornada
 // ===========================================================================
+// Beta 51: recreo largo de la meta de hoy («|60», «|@13:00», «|60@13:00»). Devuelve los minutos a sugerir
+// al terminar un pomodoro (0 = el recreo normal) y deja en `idx` qué separador es.
+int MainWindow::longBreakSuggestion(int* idx) const
+{
+    if (idx) *idx = -1;
+    const auto rule = goals::resolve(m_db->goals(), m_today);
+    if (!rule) return 0;
+    const int pomoMin = m_db->setting("work_min", 25).toInt();
+    const auto parsed = goals::parse(rule->spec, pomoMin);
+    if (!parsed.ok || parsed.timeMode) return 0;
+    const auto fills = goals::fillByActivity(parsed, studiedByFolder(m_db->pomodorosBetween(m_today, m_today), false), m_tree);
+    const QVector<int> rem = goals::remainingBlocks(parsed, fills);
+    const QTime now = QTime::currentTime();
+    const int nowMin = now.hour() * 60 + now.minute();
+    bool first = true;
+    for (int i = 0; i < parsed.blocks.size(); ++i) {
+        if (rem.value(i) < 3) continue;
+        const bool isFirst = first;
+        first = false;
+        if (!parsed.sepBefore.value(i)) continue;
+        const int dur = parsed.sepBreakMin.value(i), at = parsed.sepAtMin.value(i);
+        if (dur <= 0 && at < 0) continue;                                    // separador solo visual
+        if (m_db->setting(QStringLiteral("lb_%1_%2").arg(m_today.toString(Qt::ISODate)).arg(i), 0).toInt()) continue;   // ya se tomó
+        if (at >= 0 ? nowMin < at : !isFirst) continue;                      // con hora, cuando llega; sin hora, al terminar el grupo
+        if (idx) *idx = i;
+        return dur > 0 ? dur : goals::kDefaultLongBreakMin;
+    }
+    return 0;
+}
+
 void MainWindow::onStateChanged(SessionController::State s)
 {
     using S = SessionController::State;
+    // Recreo largo programado: se ofrece al terminar el pomodoro y se vuelve al recreo normal después.
+    if (s == S::WorkDone) {
+        int idx = -1;
+        const int min = longBreakSuggestion(&idx);
+        if (min > 0) { m_lbIdx = idx; m_session->setBreakSec(min * 60); refreshDeck(); }
+    } else if (s == S::Break) {
+        if (m_lbIdx >= 0) m_db->setSetting(QStringLiteral("lb_%1_%2").arg(m_today.toString(Qt::ISODate)).arg(m_lbIdx), 1);
+    } else if (s != S::BreakOver && m_lbIdx >= 0) {
+        m_lbIdx = -1;
+        m_session->setBreakSec(m_db->setting("break_min", 10).toInt() * 60);
+    }
     if (s != S::BreakOver) m_sounds->stopAlarm();
     // Mientras hay algo en marcha, el último pomodoro de hoy no es el final del día.
     m_grid->setTodayActive(s == S::Running || s == S::Paused || s == S::Break);

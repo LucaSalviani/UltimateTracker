@@ -119,6 +119,8 @@ private:
     void offerMood();
     void editStartGoal(const QDate& day, bool offered);   // Mejoras 7.0: objetivo de arranque
     void placeGoalPanel(bool open, bool animate);
+    int  longBreakSuggestion(int* idx) const;   // beta 51: recreo largo programado en la meta de hoy
+    int  m_lbIdx = -1;                          // separador cuyo recreo largo se está ofreciendo/tomando
     void refreshGoals();                  // fantasmas de la grilla + progreso del panel
     void updateObjectiveBand();
     void checkGoalReached();

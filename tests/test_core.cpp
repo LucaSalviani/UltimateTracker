@@ -961,6 +961,21 @@ private slots:
         QCOMPARE(sp.sepBefore.value(6), true);
         QCOMPARE(sp.sepBefore.value(5), false);
         QCOMPARE(sp.totalMin, 280);
+        // recreo largo: duración, hora o ambos
+        QCOMPARE(goals::normalizeCombo("6x30 |60 5x20"), QString("6x30+|60+5x20"));
+        QCOMPARE(goals::normalizeCombo("6x30 | 1h + 5x20"), QString("6x30+|60+5x20"));
+        QCOMPARE(goals::normalizeCombo("6x30 |@13:00 5x20"), QString("6x30+|@13:00+5x20"));
+        QCOMPARE(goals::normalizeCombo("6x30+|45@9:05+5x20"), QString("6x30+|45@09:05+5x20"));
+        QVERIFY(goals::normalizeCombo("6x30 |@25:00 5x20").isEmpty());
+        const auto lb = goals::parse("6x30+|45@13:00+5x20+|60+2x25", 25);
+        QVERIFY(lb.ok);
+        QCOMPARE(lb.sepBreakMin.value(6), 45);
+        QCOMPARE(lb.sepAtMin.value(6), 13 * 60);
+        QCOMPARE(lb.sepBreakMin.value(11), 60);
+        QCOMPARE(lb.sepAtMin.value(11), -1);
+        QCOMPARE(lb.sepBreakMin.value(0), 0);
+        // describe → normalize vuelve al mismo spec
+        QCOMPARE(goals::normalizeCombo(goals::describe("6x30+|45@13:00+5x20").replace(QChar(0x00d7), 'x')), QString("6x30+|45@13:00+5x20"));
         const auto c = goals::parse("3x30+2x25", 25);
         QVERIFY(c.ok);
         QCOMPARE(c.blocks, (QVector<int>{30, 30, 30, 25, 25}));

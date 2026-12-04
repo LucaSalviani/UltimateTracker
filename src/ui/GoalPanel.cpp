@@ -130,8 +130,11 @@ GoalPanel::GoalPanel(QWidget* parent)
     m_combo = new QLineEdit(comboPage);
     m_combo->setObjectName("GoalField");
     m_combo->setPlaceholderText(QStringLiteral("3x30 + 2x25 + 2x60"));
-    m_comboHint = new QLabel(QStringLiteral("Cantidad x minutos, separados con +  ·  «|» separa grupos"), comboPage);
+    m_comboHint = new QLabel(QStringLiteral("Cantidad x minutos, con +  ·  «|» separa, «|60» recreo largo"), comboPage);
     m_comboHint->setProperty("dim", true);
+    m_comboHint->setWordWrap(true);
+    m_comboHint->setMinimumWidth(0);
+    m_comboHint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto* cl = new QVBoxLayout(comboPage);
     cl->setContentsMargins(0, 0, 0, 0);
     cl->setSpacing(4);
@@ -462,7 +465,7 @@ void GoalPanel::refreshPreview()
     const auto p = goals::parse(spec, m_pomoMin);
     const bool comboTyped = m_mode->checkedId() == 1 && !m_combo->text().trimmed().isEmpty();
     m_comboHint->setText(comboTyped && !p.ok ? QStringLiteral("No entiendo eso. Ej: 3x30 + 2x25")
-                                             : QStringLiteral("Cantidad x minutos, separados con +  ·  «|» separa grupos"));
+                                             : QStringLiteral("Cantidad x minutos, con +  ·  «|» separa, «|60» recreo largo"));
     const bool timeTyped = m_mode->checkedId() == 0 && !m_time->text().trimmed().isEmpty();
     m_timeHint->setText(timeTyped && goals::parseDuration(m_time->text()) < 0
                             ? QStringLiteral("No entiendo eso. Ej: 3h30, 3:30 o 210")
