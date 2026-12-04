@@ -1527,18 +1527,16 @@ void MainWindow::onTick()
 // ===========================================================================
 // Jornada
 // ===========================================================================
-// Beta 51: recreo largo de la meta de hoy («|60», «|@13:00», «|60@13:00»). Devuelve los minutos a sugerir
+// Beta 51: recreo largo de la meta de hoy («|60», «|almuerzo 60»). Devuelve los minutos a sugerir
 // al terminar un pomodoro (0 = el recreo normal) y deja en `idx` qué separador es.
-// «Almuerzo · 1h · 13:00» (o «Recreo largo · 1h») para el tooltip de la barrita; vacío si el separador es solo visual.
+// «Almuerzo · 1h» (o «Recreo largo · 1h») para el tooltip de la barrita; vacío si el separador es solo visual.
 QString MainWindow::longBreakText(const goals::Parsed& p, int i) const
 {
-    const int dur = p.sepBreakMin.value(i), at = p.sepAtMin.value(i);
-    if (dur <= 0 && at < 0) return {};
-    QString name = p.sepLabel.value(i);
-    name = name.isEmpty() ? QStringLiteral("Recreo largo") : name.left(1).toUpper() + name.mid(1);
-    QString t = name + QStringLiteral(" · ") + fmt::duration((dur > 0 ? dur : goals::kDefaultLongBreakMin) * 60);
-    if (at >= 0) t += QStringLiteral(" · %1:%2").arg(at / 60, 2, 10, QChar('0')).arg(at % 60, 2, 10, QChar('0'));
-    return t;
+    const int dur = p.sepBreakMin.value(i);
+    const QString label = p.sepLabel.value(i);
+    if (dur <= 0 && label.isEmpty()) return {};
+    const QString name = label.isEmpty() ? QStringLiteral("Recreo largo") : label.left(1).toUpper() + label.mid(1);
+    return name + QStringLiteral(" · ") + fmt::duration((dur > 0 ? dur : goals::kDefaultLongBreakMin) * 60);
 }
 
 int MainWindow::longBreakSuggestion(int* idx, QString* name) const
@@ -1551,18 +1549,16 @@ int MainWindow::longBreakSuggestion(int* idx, QString* name) const
     if (!parsed.ok || parsed.timeMode) return 0;
     const auto fills = goals::fillByActivity(parsed, studiedByFolder(m_db->pomodorosBetween(m_today, m_today), false), m_tree);
     const QVector<int> rem = goals::remainingBlocks(parsed, fills);
-    const QTime now = QTime::currentTime();
-    const int nowMin = now.hour() * 60 + now.minute();
     bool first = true;
     for (int i = 0; i < parsed.blocks.size(); ++i) {
         if (rem.value(i) < 3) continue;
         const bool isFirst = first;
         first = false;
         if (!parsed.sepBefore.value(i)) continue;
-        const int dur = parsed.sepBreakMin.value(i), at = parsed.sepAtMin.value(i);
-        if (dur <= 0 && at < 0) continue;                                    // separador solo visual
+        const int dur = parsed.sepBreakMin.value(i);
+        if (dur <= 0 && parsed.sepLabel.value(i).isEmpty()) continue;        // separador solo visual
         if (m_db->setting(QStringLiteral("lb_%1_%2").arg(m_today.toString(Qt::ISODate)).arg(i), 0).toInt()) continue;   // ya se tomó
-        if (at >= 0 ? nowMin < at : !isFirst) continue;                      // con hora, cuando llega; sin hora, al terminar el grupo
+        if (!isFirst) continue;                                              // se ofrece al terminar el grupo anterior
         if (idx) *idx = i;
         if (name) *name = parsed.sepLabel.value(i);
         return dur > 0 ? dur : goals::kDefaultLongBreakMin;

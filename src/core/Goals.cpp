@@ -55,9 +55,9 @@ Part partOf(const QString& raw)
 } // namespace
 
 namespace {
-struct Sep { int breakMin = 0; int atMin = -1; QString label; bool ok = true; };
+struct Sep { int breakMin = 0; QString label; bool ok = true; };
 
-// «|», «|60», «|1h», «|@13:00», «|60@13:00» (ya sin espacios).
+// «|», «|60», «|1h», «|almuerzo», «|almuerzo 60».
 bool isSep(const QString& tok) { return tok.trimmed().startsWith('|'); }
 
 Sep sepOf(const QString& tok)
@@ -69,14 +69,8 @@ Sep sepOf(const QString& tok)
     r.label = t.left(ld).simplified().left(24);
     t = t.mid(ld);
     t.remove(' ');
-    const int at = t.indexOf('@');
-    if (at >= 0) {
-        const QStringList hm = t.mid(at + 1).split(':');
-        const int h = hm.value(0).toInt(), m = hm.value(1).toInt();
-        if (hm.size() != 2 || h < 0 || h > 23 || m < 0 || m > 59) r.ok = false;
-        else r.atMin = h * 60 + m;
-        t = t.left(at);
-    }
+    const int at = t.indexOf('@');   // las horas fijas de la beta 51/52 ya no existen: se ignoran
+    if (at >= 0) t = t.left(at);
     if (!t.isEmpty()) {
         r.breakMin = tokenMinutes(t);
         if (r.breakMin <= 0 || r.breakMin > 600) r.ok = false;
@@ -87,9 +81,8 @@ Sep sepOf(const QString& tok)
 QString sepText(const Sep& s)
 {
     QString out = QStringLiteral("|") + s.label;
-    if (!s.label.isEmpty() && (s.breakMin > 0 || s.atMin >= 0)) out += ' ';
+    if (!s.label.isEmpty() && s.breakMin > 0) out += ' ';
     if (s.breakMin > 0) out += QString::number(s.breakMin);
-    if (s.atMin >= 0) out += QStringLiteral("@%1:%2").arg(s.atMin / 60, 2, 10, QChar('0')).arg(s.atMin % 60, 2, 10, QChar('0'));
     return out;
 }
 } // namespace
@@ -109,7 +102,6 @@ Parsed parse(const QString& spec, int pomodoroMin)
         out.folders = QVector<qint64>(out.blocks.size(), 0);
         out.sepBefore = QVector<bool>(out.blocks.size(), false);
         out.sepBreakMin = QVector<int>(out.blocks.size(), 0);
-        out.sepAtMin = QVector<int>(out.blocks.size(), -1);
         out.sepLabel = QVector<QString>(out.blocks.size());
         out.ok = true;
         return out;
@@ -133,7 +125,6 @@ Parsed parse(const QString& spec, int pomodoroMin)
             const bool sp = i == 0 && pendingSep;
             out.sepBefore.append(sp);
             out.sepBreakMin.append(sp ? pend.breakMin : 0);
-            out.sepAtMin.append(sp ? pend.atMin : -1);
             out.sepLabel.append(sp ? pend.label : QString());
         }
         pendingSep = false;
@@ -236,9 +227,11 @@ QString normalizeCombo(const QString& text)
     t.replace('*', 'x');
     t.replace(',', '+');
     t.replace(';', '+');
-    // Separador «|» con su recreo opcional pegado: «|60», «|1h», «|@13:00», «|60@13:00».
+    static const QRegularExpression oldTime(QStringLiteral("@\\s*\\d{1,2}\\s*:\\s*\\d{2}"));
+    t.remove(oldTime);   // horas fijas de la beta 51/52: se descartan
+    // Separador «|» con su recreo opcional pegado: «|60», «|1h», «|almuerzo 60».
     // Un número seguido de «x» es el grupo que sigue («| 5x20»), no la duración.
-    static const QRegularExpression sepRe(QStringLiteral("\\|\\s*((?:[a-zñáéíóúü]{2,}(?: [a-zñáéíóúü]{2,})*\\s*)?(?:\\d+(?:h\\d{0,2})?(?![\\dxh]|\\s*x))?\\s*(?:@\\s*\\d{1,2}\\s*:\\s*\\d{2})?)"));
+    static const QRegularExpression sepRe(QStringLiteral("\\|\\s*((?:[a-zñáéíóúü]{2,}(?: [a-zñáéíóúü]{2,})*\\s*)?(?:\\d+(?:h\\d{0,2})?(?![\\dxh]|\\s*x))?\\s*)"));
     QString u;
     int pos = 0;
     for (auto it = sepRe.globalMatch(t); it.hasNext();) {
@@ -279,12 +272,12 @@ QString describe(const QString& spec)
 {
     if (spec.startsWith(QLatin1String("t:"))) return fmt::duration(spec.mid(2).toInt() * 60);
     QString s = spec;
-    static const QRegularExpression at(QStringLiteral("@\\d+(?![\\d:])"));
+    static const QRegularExpression at(QStringLiteral("@\\d+"));
     s.remove(at);
     s.replace('x', QChar(0x00d7));
     s.replace('+', QStringLiteral(" + "));
     s.replace(QStringLiteral(" + | + "), QStringLiteral("  |  "));
-    s.replace(QStringLiteral(" + |"), QStringLiteral("  |"));   // «|60@13:00» queda pegado: «6×30  |60@13:00 + 5×20»
+    s.replace(QStringLiteral(" + |"), QStringLiteral("  |"));   // «|almuerzo 60» queda pegado: «6×30  |almuerzo 60 + 5×20»
     return s;
 }
 
