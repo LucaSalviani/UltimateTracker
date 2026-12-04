@@ -126,6 +126,8 @@ private:
     QHash<QDate, QVector<Ghost>> m_goalBlocks;
     bool                         m_ghostMerge = false;
     QSet<qint64>                 m_sepIds;   // ids de fantasmas con un separador de la meta justo antes
+    QHash<qint64, QString>       m_sepTips;  // beta 52: texto del recreo largo de cada separador (por id de fantasma)
+    QVector<QPair<QRectF, QString>> m_sepZones;   // zonas de la barrita para el tooltip (se reconstruyen en cada paint)
     struct Dying { QRectF from; QDate day; qint64 folder = 0; int minutes = 0; qint64 at = 0; };
     QVector<Dying>               m_dying;          // fantasmas fundiéndose en el hecho
     void paintDying(QPainter& p, const QDate& day);
