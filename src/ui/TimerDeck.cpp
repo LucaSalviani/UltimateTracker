@@ -436,7 +436,7 @@ void TimerDeck::applyMode()
         break;
     case Mode::BreakReady:
         m_primary->setIcon(icons::get(icons::Id::Play, onAccent));
-        m_primary->setToolTip(QStringLiteral("Iniciar recreo (Espacio)"));
+        m_primary->setToolTip((m_model.breakLabel.isEmpty() ? QStringLiteral("Iniciar recreo (Espacio)") : QStringLiteral("Iniciar %1 (Espacio)").arg(m_model.breakLabel)));
         break;
     case Mode::BreakOver:
         m_primary->setIcon(icons::get(icons::Id::Play, onAccent));
@@ -608,8 +608,9 @@ void DeckDisplay::paintEvent(QPaintEvent*)
                                                         : QStringLiteral("SOLO HOY"); break;
     case Mode::Running:    label = QStringLiteral("POMODORO %1").arg(m_model.number, 2, 10, QChar('0')); break;
     case Mode::Paused:     label = QStringLiteral("POMODORO %1").arg(m_model.number, 2, 10, QChar('0')); break;
-    case Mode::BreakReady: label = QStringLiteral("RECREO"); break;
-    case Mode::Break:      label = m_model.breakPaused ? QStringLiteral("RECREO · PAUSA") : QStringLiteral("RECREO"); break;
+    case Mode::BreakReady: label = m_model.breakLabel.isEmpty() ? QStringLiteral("RECREO") : m_model.breakLabel.toUpper(); break;
+    case Mode::Break:      { const QString b = m_model.breakLabel.isEmpty() ? QStringLiteral("RECREO") : m_model.breakLabel.toUpper();
+                             label = m_model.breakPaused ? b + QStringLiteral(" · PAUSA") : b; } break;
     case Mode::BreakOver:  label = QStringLiteral("FIN DEL RECREO"); break;
     }
     const bool brkPaused = mode == Mode::Break && m_model.breakPaused;

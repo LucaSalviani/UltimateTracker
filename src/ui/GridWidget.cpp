@@ -149,6 +149,7 @@ void GridWidget::rebuild()
     m_pomos = m_real;
     m_byDay.clear();
     m_sepIds.clear();
+    m_sepTips.clear();
     for (int i = 0; i < m_pomos.size(); ++i)
         m_byDay[m_pomos[i].day].append(i);
     // Fantasmas: los cuadraditos de la meta que faltan, a continuación de los reales.
@@ -160,7 +161,7 @@ void GridWidget::rebuild()
             g.day = it.key();
             g.folderId = gh.folder;   // B2: con actividad va en su grupo
             g.plannedSec = gh.minutes * 60;
-            if (gh.sepBefore) m_sepIds.insert(g.id);
+            if (gh.sepBefore) { m_sepIds.insert(g.id); if (!gh.sepTip.isEmpty()) m_sepTips.insert(g.id, gh.sepTip); }
             // M21: puede estar a medias (por tiempo acumulado).
             g.studiedSec = int(g.plannedSec * qBound(0.0, gh.fill, 1.0));
             g.status = PomoStatus::Completed;
@@ -463,6 +464,7 @@ void GridWidget::paintSquares(QPainter& p, const QRectF& area, const QDate& day,
             p.drawPath(it.value().simplified());
         }
     }
+    m_sepZones.clear();
     // Separadores de la meta: una barrita fina y redondeada entre grupos, del tono de los cuadraditos punteados.
     for (int j : lay.sepAt) {
         if (j <= 0 || j >= lay.placed.size()) continue;
@@ -478,6 +480,8 @@ void GridWidget::paintSquares(QPainter& p, const QRectF& area, const QDate& day,
         p.setPen(QPen(c, th, Qt::SolidLine, Qt::RoundCap));
         const double inset = ref.height() * 0.06 + th / 2;
         p.drawLine(QPointF(cx, ref.top() + inset), QPointF(cx, ref.bottom() - inset));
+        const QString tip = m_sepTips.value(m_pomos[lay.placed[j].index].id);
+        if (!tip.isEmpty()) m_sepZones.append({QRectF(cx - 7, ref.top(), 14, ref.height()), tip});
     }
     // "Súper pomodoro": un puente une a los que se hicieron sin recreo.
     for (int k = 1; k < lay.placed.size(); ++k) {
@@ -871,6 +875,8 @@ void GridWidget::mouseMoveEvent(QMouseEvent* e)
         }
     }
     if (m_zoom == Zoom::Day) unsetCursor();
+    for (const auto& z : m_sepZones)
+        if (z.first.contains(e->position())) { QToolTip::showText(e->globalPosition().toPoint(), z.second, this); return; }
     for (const Placed& pl : m_placed) {
         if (!pl.rect.contains(e->position())) continue;
         const Pomodoro& pm = m_pomos[pl.index];

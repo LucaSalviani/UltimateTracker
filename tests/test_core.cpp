@@ -974,6 +974,15 @@ private slots:
         QCOMPARE(lb.sepBreakMin.value(11), 60);
         QCOMPARE(lb.sepAtMin.value(11), -1);
         QCOMPARE(lb.sepBreakMin.value(0), 0);
+        // nombre del recreo largo
+        QCOMPARE(goals::normalizeCombo("6x30 |Almuerzo 60@13:00 5x20"), QString("6x30+|almuerzo 60@13:00+5x20"));
+        QCOMPARE(goals::normalizeCombo("6x30 | almuerzo + 5x20"), QString("6x30+|almuerzo+5x20"));
+        QCOMPARE(goals::normalizeCombo("6x30 | 5x20"), QString("6x30+|+5x20"));
+        const auto nm = goals::parse("6x30+|almuerzo 60@13:00+5x20", 25);
+        QVERIFY(nm.ok);
+        QCOMPARE(nm.sepLabel.value(6), QString("almuerzo"));
+        QCOMPARE(nm.sepBreakMin.value(6), 60);
+        QCOMPARE(goals::normalizeCombo(goals::describe("6x30+|almuerzo 60@13:00+5x20").replace(QChar(0x00d7), 'x')), QString("6x30+|almuerzo 60@13:00+5x20"));
         // describe → normalize vuelve al mismo spec
         QCOMPARE(goals::normalizeCombo(goals::describe("6x30+|45@13:00+5x20").replace(QChar(0x00d7), 'x')), QString("6x30+|45@13:00+5x20"));
         const auto c = goals::parse("3x30+2x25", 25);

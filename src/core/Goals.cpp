@@ -55,7 +55,7 @@ Part partOf(const QString& raw)
 } // namespace
 
 namespace {
-struct Sep { int breakMin = 0; int atMin = -1; bool ok = true; };
+struct Sep { int breakMin = 0; int atMin = -1; QString label; bool ok = true; };
 
 // «|», «|60», «|1h», «|@13:00», «|60@13:00» (ya sin espacios).
 bool isSep(const QString& tok) { return tok.trimmed().startsWith('|'); }
@@ -64,6 +64,10 @@ Sep sepOf(const QString& tok)
 {
     Sep r;
     QString t = tok.trimmed().mid(1);
+    int ld = 0;                                       // nombre: lo que hay antes del primer número o «@»
+    while (ld < t.size() && !t[ld].isDigit() && t[ld] != '@') ++ld;
+    r.label = t.left(ld).simplified().left(24);
+    t = t.mid(ld);
     t.remove(' ');
     const int at = t.indexOf('@');
     if (at >= 0) {
@@ -82,7 +86,8 @@ Sep sepOf(const QString& tok)
 
 QString sepText(const Sep& s)
 {
-    QString out = QStringLiteral("|");
+    QString out = QStringLiteral("|") + s.label;
+    if (!s.label.isEmpty() && (s.breakMin > 0 || s.atMin >= 0)) out += ' ';
     if (s.breakMin > 0) out += QString::number(s.breakMin);
     if (s.atMin >= 0) out += QStringLiteral("@%1:%2").arg(s.atMin / 60, 2, 10, QChar('0')).arg(s.atMin % 60, 2, 10, QChar('0'));
     return out;
@@ -105,6 +110,7 @@ Parsed parse(const QString& spec, int pomodoroMin)
         out.sepBefore = QVector<bool>(out.blocks.size(), false);
         out.sepBreakMin = QVector<int>(out.blocks.size(), 0);
         out.sepAtMin = QVector<int>(out.blocks.size(), -1);
+        out.sepLabel = QVector<QString>(out.blocks.size());
         out.ok = true;
         return out;
     }
@@ -128,6 +134,7 @@ Parsed parse(const QString& spec, int pomodoroMin)
             out.sepBefore.append(sp);
             out.sepBreakMin.append(sp ? pend.breakMin : 0);
             out.sepAtMin.append(sp ? pend.atMin : -1);
+            out.sepLabel.append(sp ? pend.label : QString());
         }
         pendingSep = false;
         out.totalMin += pt.count * pt.minutes;
@@ -231,7 +238,7 @@ QString normalizeCombo(const QString& text)
     t.replace(';', '+');
     // Separador «|» con su recreo opcional pegado: «|60», «|1h», «|@13:00», «|60@13:00».
     // Un número seguido de «x» es el grupo que sigue («| 5x20»), no la duración.
-    static const QRegularExpression sepRe(QStringLiteral("\\|\\s*((?:\\d+(?:h\\d{0,2})?(?![\\dxh]|\\s*x))?\\s*(?:@\\s*\\d{1,2}\\s*:\\s*\\d{2})?)"));
+    static const QRegularExpression sepRe(QStringLiteral("\\|\\s*((?:[a-zñáéíóúü]{2,}(?: [a-zñáéíóúü]{2,})*\\s*)?(?:\\d+(?:h\\d{0,2})?(?![\\dxh]|\\s*x))?\\s*(?:@\\s*\\d{1,2}\\s*:\\s*\\d{2})?)"));
     QString u;
     int pos = 0;
     for (auto it = sepRe.globalMatch(t); it.hasNext();) {

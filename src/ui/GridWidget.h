@@ -40,7 +40,7 @@ public:
     // se pintan "fantasma" después de los reales.
     // B2: cada fantasma con su actividad (0 = cualquiera), cuánto lleva (0..1) y
     // su lugar en el objetivo (para que no "salte" cuando se completa uno de adelante).
-    struct Ghost { int minutes = 0; qint64 folder = 0; double fill = 0; int index = 0; bool sepBefore = false; };   // sepBefore: separador «|» de la meta antes de este
+    struct Ghost { int minutes = 0; qint64 folder = 0; double fill = 0; int index = 0; bool sepBefore = false; QString sepTip; };   // sepBefore: separador «|» de la meta antes de este
     void setGoalBlocks(const QHash<QDate, QVector<Ghost>>& blocks);
     // B2-1: "se fusiona": el fantasma que se completa vuela hasta el cuadradito hecho.
     void setGhostMerge(bool on) { m_ghostMerge = on; }

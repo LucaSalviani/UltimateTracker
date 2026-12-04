@@ -37,6 +37,7 @@ struct Parsed {
     QVector<qint64> folders;     // B2: actividad de cada bloque (0 = cualquiera); mismo largo que blocks
     QVector<bool>   sepBefore;   // beta 50: hay un separador «|» justo antes de este bloque (mismo largo que blocks)
     QVector<int>    sepBreakMin; // beta 51: duración del recreo largo de ese separador (0 = solo visual); mismo largo que blocks
+    QVector<QString> sepLabel;   // beta 52: nombre del recreo largo («|almuerzo 60»)
     QVector<int>    sepAtMin;    // beta 51: hora fija (minutos desde medianoche) del recreo largo, -1 = sin hora
 };
 
@@ -48,7 +49,7 @@ Parsed parse(const QString& spec, int pomodoroMin);
 
 // Lo que escribe el usuario en "por pomodoros": "3x30 + 2x25", "3×30", "25, 25, 50",
 // "1h" (= un bloque de 60); un «|» suelto marca un separador visual entre grupos (opcional: "6x30 | 5x20").
-// Beta 51: el separador puede ser un recreo largo: «|60» (minutos), «|@13:00» (hora) o «|60@13:00» (ambos).
+// Beta 51: el separador puede ser un recreo largo: «|60» (minutos), «|@13:00» (hora) o «|60@13:00» (ambos), con un nombre opcional delante: «|almuerzo 60@13:00».
 // Devuelve el spec normalizado ("3x30+2x25") o vacío si no se entiende.
 QString normalizeCombo(const QString& text);
 

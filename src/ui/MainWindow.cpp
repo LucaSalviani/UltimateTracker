@@ -1453,6 +1453,7 @@ void MainWindow::refreshDeck()
     m.midBreak = m_session->midBreak();
     m.breakPaused = m_session->breakPaused();
     m.durationMin = (m.mode == M::BreakReady ? m_session->breakSec() : m_session->workSec()) / 60;
+    if (m_lbIdx >= 0 && !m_lbName.isEmpty()) m.breakLabel = m_lbName;   // beta 52: «ALMUERZO» en vez de «RECREO»
     // Los pomodoros se registran solo hoy: viendo otro día, el reproductor ofrece volver.
     m.canStart = m_grid->zoom() != GridWidget::Zoom::Day || m_grid->anchor() == m_today;
     m.canLeave = m_session->canEndSession();
@@ -1528,7 +1529,19 @@ void MainWindow::onTick()
 // ===========================================================================
 // Beta 51: recreo largo de la meta de hoy («|60», «|@13:00», «|60@13:00»). Devuelve los minutos a sugerir
 // al terminar un pomodoro (0 = el recreo normal) y deja en `idx` qué separador es.
-int MainWindow::longBreakSuggestion(int* idx) const
+// «Almuerzo · 1h · 13:00» (o «Recreo largo · 1h») para el tooltip de la barrita; vacío si el separador es solo visual.
+QString MainWindow::longBreakText(const goals::Parsed& p, int i) const
+{
+    const int dur = p.sepBreakMin.value(i), at = p.sepAtMin.value(i);
+    if (dur <= 0 && at < 0) return {};
+    QString name = p.sepLabel.value(i);
+    name = name.isEmpty() ? QStringLiteral("Recreo largo") : name.left(1).toUpper() + name.mid(1);
+    QString t = name + QStringLiteral(" · ") + fmt::duration((dur > 0 ? dur : goals::kDefaultLongBreakMin) * 60);
+    if (at >= 0) t += QStringLiteral(" · %1:%2").arg(at / 60, 2, 10, QChar('0')).arg(at % 60, 2, 10, QChar('0'));
+    return t;
+}
+
+int MainWindow::longBreakSuggestion(int* idx, QString* name) const
 {
     if (idx) *idx = -1;
     const auto rule = goals::resolve(m_db->goals(), m_today);
@@ -1551,6 +1564,7 @@ int MainWindow::longBreakSuggestion(int* idx) const
         if (m_db->setting(QStringLiteral("lb_%1_%2").arg(m_today.toString(Qt::ISODate)).arg(i), 0).toInt()) continue;   // ya se tomó
         if (at >= 0 ? nowMin < at : !isFirst) continue;                      // con hora, cuando llega; sin hora, al terminar el grupo
         if (idx) *idx = i;
+        if (name) *name = parsed.sepLabel.value(i);
         return dur > 0 ? dur : goals::kDefaultLongBreakMin;
     }
     return 0;
@@ -1562,12 +1576,14 @@ void MainWindow::onStateChanged(SessionController::State s)
     // Recreo largo programado: se ofrece al terminar el pomodoro y se vuelve al recreo normal después.
     if (s == S::WorkDone) {
         int idx = -1;
-        const int min = longBreakSuggestion(&idx);
-        if (min > 0) { m_lbIdx = idx; m_session->setBreakSec(min * 60); refreshDeck(); }
+        QString name;
+        const int min = longBreakSuggestion(&idx, &name);
+        if (min > 0) { m_lbIdx = idx; m_lbName = name; m_session->setBreakSec(min * 60); refreshDeck(); }
     } else if (s == S::Break) {
         if (m_lbIdx >= 0) m_db->setSetting(QStringLiteral("lb_%1_%2").arg(m_today.toString(Qt::ISODate)).arg(m_lbIdx), 1);
     } else if (s != S::BreakOver && m_lbIdx >= 0) {
         m_lbIdx = -1;
+        m_lbName.clear();
         m_session->setBreakSec(m_db->setting("break_min", 10).toInt() * 60);
     }
     if (s != S::BreakOver) m_sounds->stopAlarm();
@@ -2676,7 +2692,8 @@ void MainWindow::refreshGoals()
         for (int i = 0; i < parsed.blocks.size(); ++i) {
             const int rest = rem[i];
             if (rest < 3) continue;
-            left.append({rest, parsed.folders.value(i), 0.0, i, parsed.sepBefore.value(i) && !left.isEmpty()});
+            const bool sp = parsed.sepBefore.value(i) && !left.isEmpty();
+            left.append({rest, parsed.folders.value(i), 0.0, i, sp, sp ? longBreakText(parsed, i) : QString()});
         }
         if (!left.isEmpty()) ghosts.insert(d, left);
     }

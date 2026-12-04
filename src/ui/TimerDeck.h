@@ -39,6 +39,7 @@ public:
         bool    willExtend = false;  // "seguir sin recreo" extiende el mismo pomodoro
         bool    breakPaused = false; // recreo en pausa (cuenta como indebido)
         bool    midBreak = false;    // el recreo en curso es a mitad de pomodoro
+        QString breakLabel;          // beta 52: nombre del recreo largo programado (vacío = «Recreo»)
         bool    activityHint = false;// Mejoras 2.0: primer pomodoro del día: ¿es esta la actividad?
     };
 
