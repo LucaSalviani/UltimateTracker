@@ -434,7 +434,8 @@ void GoalPanel::showModePage(int id)
     m_modePages->setCurrentIndex(id);
     for (int i = 0; i < m_modePages->count(); ++i)
         m_modePages->widget(i)->setSizePolicy(QSizePolicy::Preferred, i == id ? QSizePolicy::Preferred : QSizePolicy::Ignored);
-    m_modePages->widget(id)->adjustSize();
+    m_modePages->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    m_modePages->updateGeometry();
     m_modePages->setFixedHeight(m_modePages->widget(id)->sizeHint().height());
 }
 
