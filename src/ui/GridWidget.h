@@ -40,7 +40,7 @@ public:
     // se pintan "fantasma" después de los reales.
     // B2: cada fantasma con su actividad (0 = cualquiera), cuánto lleva (0..1) y
     // su lugar en el objetivo (para que no "salte" cuando se completa uno de adelante).
-    struct Ghost { int minutes = 0; qint64 folder = 0; double fill = 0; int index = 0; };
+    struct Ghost { int minutes = 0; qint64 folder = 0; double fill = 0; int index = 0; bool sepBefore = false; };   // sepBefore: separador «|» de la meta antes de este
     void setGoalBlocks(const QHash<QDate, QVector<Ghost>>& blocks);
     // B2-1: "se fusiona": el fantasma que se completa vuela hasta el cuadradito hecho.
     void setGhostMerge(bool on) { m_ghostMerge = on; }
@@ -90,7 +90,7 @@ protected:
 private:
     struct Placed { QRectF rect; int index; };
     struct Header { QRectF rect; qint64 folderId; qint64 seconds; int ghosts; };
-    struct Layout { QVector<Placed> placed; QVector<Header> headers; double gap = 4; };
+    struct Layout { QVector<Placed> placed; QVector<Header> headers; QVector<int> sepAt; double gap = 4; };   // sepAt: índices de `placed` precedidos por un separador de la meta
 
     // Flujo de izquierda a derecha por grupos (cada grupo arranca en su renglón,
     // con un título arriba si headerH > 0). Busca el lado más grande que entra.
@@ -125,6 +125,7 @@ private:
     QVector<Pomodoro>            m_real;        // lo que viene de la base
     QHash<QDate, QVector<Ghost>> m_goalBlocks;
     bool                         m_ghostMerge = false;
+    QSet<qint64>                 m_sepIds;   // ids de fantasmas con un separador de la meta justo antes
     struct Dying { QRectF from; QDate day; qint64 folder = 0; int minutes = 0; qint64 at = 0; };
     QVector<Dying>               m_dying;          // fantasmas fundiéndose en el hecho
     void paintDying(QPainter& p, const QDate& day);

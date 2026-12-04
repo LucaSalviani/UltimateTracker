@@ -130,7 +130,7 @@ GoalPanel::GoalPanel(QWidget* parent)
     m_combo = new QLineEdit(comboPage);
     m_combo->setObjectName("GoalField");
     m_combo->setPlaceholderText(QStringLiteral("3x30 + 2x25 + 2x60"));
-    m_comboHint = new QLabel(QStringLiteral("Cantidad x minutos, separados con +"), comboPage);
+    m_comboHint = new QLabel(QStringLiteral("Cantidad x minutos, separados con +  ·  «|» separa grupos"), comboPage);
     m_comboHint->setProperty("dim", true);
     auto* cl = new QVBoxLayout(comboPage);
     cl->setContentsMargins(0, 0, 0, 0);
@@ -462,7 +462,7 @@ void GoalPanel::refreshPreview()
     const auto p = goals::parse(spec, m_pomoMin);
     const bool comboTyped = m_mode->checkedId() == 1 && !m_combo->text().trimmed().isEmpty();
     m_comboHint->setText(comboTyped && !p.ok ? QStringLiteral("No entiendo eso. Ej: 3x30 + 2x25")
-                                             : QStringLiteral("Cantidad x minutos, separados con +"));
+                                             : QStringLiteral("Cantidad x minutos, separados con +  ·  «|» separa grupos"));
     const bool timeTyped = m_mode->checkedId() == 0 && !m_time->text().trimmed().isEmpty();
     m_timeHint->setText(timeTyped && goals::parseDuration(m_time->text()) < 0
                             ? QStringLiteral("No entiendo eso. Ej: 3h30, 3:30 o 210")
@@ -480,7 +480,7 @@ void GoalPanel::refreshPreview()
     const QVector<double> fills = goals::fillByActivity(p, by, m_tree);
     QVector<QColor> colors;
     for (qint64 f : p.folders) colors.append(f > 0 ? m_colors.value(f) : QColor());
-    m_preview->setBlocks(p.blocks, fills, colors);
+    m_preview->setBlocks(p.blocks, fills, colors, p.sepBefore);
     const bool done = goals::allDone(fills);
     // Mejoras 2.0: además del estudio, cuánto es con los recreos en el medio.
     const qint64 withBreaks = goals::withBreaksSec(p, m_breakSec);
@@ -536,11 +536,40 @@ GoalPreview::GoalPreview(QWidget* parent)
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
 }
 
-void GoalPreview::setBlocks(const QVector<int>& blocks, const QVector<double>& fills, const QVector<QColor>& colors)
+namespace {
+constexpr int kPrevSide = 22, kPrevGap = 4, kPrevSep = 9;   // lado, separación y aire extra de un separador «|»
+
+// Posición de cada cuadradito en un ancho dado (con el aire extra antes de un separador) y de la barra que lo marca.
+struct PrevLayout { QVector<QPointF> pos; QVector<QRectF> bars; int rows = 0; };
+PrevLayout flowPreview(int n, const QVector<bool>& seps, int width)
+{
+    PrevLayout L;
+    double x = 0;
+    int row = 0;
+    for (int i = 0; i < n; ++i) {
+        const bool sep = seps.value(i) && x > 0;
+        const double extra = sep ? kPrevSep : 0;
+        if (x > 0 && x + extra + kPrevSide > width + 0.5) {
+            if (sep) L.bars.append(QRectF(x - kPrevGap + 3, row * (kPrevSide + kPrevGap), 0, kPrevSide));   // cierra el renglón
+            x = 0; ++row;
+        } else {
+            if (sep) L.bars.append(QRectF(x + extra / 2 - kPrevGap / 2.0, row * (kPrevSide + kPrevGap), 0, kPrevSide));
+            x += extra;
+        }
+        L.pos.append({x, double(row * (kPrevSide + kPrevGap))});
+        x += kPrevSide + kPrevGap;
+    }
+    L.rows = n ? row + 1 : 0;
+    return L;
+}
+} // namespace
+
+void GoalPreview::setBlocks(const QVector<int>& blocks, const QVector<double>& fills, const QVector<QColor>& colors, const QVector<bool>& seps)
 {
     m_blocks = blocks;
     m_fills = fills;
     m_colors = colors;
+    m_seps = seps;
     setFixedHeight(heightForWidth(width() > 60 ? width() : 260));
     update();
 }
@@ -557,20 +586,23 @@ QSize GoalPreview::sizeHint() const { return {240, heightForWidth(240)}; }
 int GoalPreview::heightForWidth(int w) const
 {
     if (m_blocks.isEmpty()) return 0;
-    const int side = 22, gap = 4;
-    const int perRow = qMax(1, (w + gap) / (side + gap));
-    const int rows = (int(m_blocks.size()) + perRow - 1) / perRow;
-    return rows * (side + gap);
+    return flowPreview(int(m_blocks.size()), m_seps, w).rows * (kPrevSide + kPrevGap);
 }
 
 void GoalPreview::paintEvent(QPaintEvent*)
 {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const int side = 22, gap = 4;
-    const int perRow = qMax(1, (width() + gap) / (side + gap));
+    const int side = kPrevSide;
+    const PrevLayout lay = flowPreview(int(m_blocks.size()), m_seps, width());
+    {   // separadores de la meta: barrita fina y redondeada, más suave que los cuadraditos
+        QColor c = theme::textDim;
+        c.setAlphaF(0.6);
+        p.setPen(QPen(c, 2.2, Qt::SolidLine, Qt::RoundCap));
+        for (const QRectF& b : lay.bars) p.drawLine(QPointF(b.left(), b.top() + 2.5), QPointF(b.left(), b.top() + b.height() - 3.5));
+    }
     for (int i = 0; i < m_blocks.size(); ++i) {
-        const QRectF r((i % perRow) * (side + gap) + 0.5, (i / perRow) * (side + gap) + 0.5, side - 1, side - 1);
+        const QRectF r(lay.pos[i].x() + 0.5, lay.pos[i].y() + 0.5, side - 1, side - 1);
         const double fill = m_fills.value(i);
         const bool full = fill >= 0.999;
         const QColor act = m_colors.value(i);

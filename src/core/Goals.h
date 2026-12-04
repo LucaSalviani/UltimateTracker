@@ -35,6 +35,7 @@ struct Parsed {
     int          totalMin = 0;   // minutos de la meta
     QVector<int> blocks;         // minutos de cada cuadradito fantasma
     QVector<qint64> folders;     // B2: actividad de cada bloque (0 = cualquiera); mismo largo que blocks
+    QVector<bool>   sepBefore;   // beta 50: hay un separador «|» justo antes de este bloque (mismo largo que blocks)
 };
 
 // Interpreta el spec guardado. Por tiempo, los cuadraditos se calculan con la
@@ -42,7 +43,8 @@ struct Parsed {
 Parsed parse(const QString& spec, int pomodoroMin);
 
 // Lo que escribe el usuario en "por pomodoros": "3x30 + 2x25", "3×30", "25, 25, 50",
-// "1h" (= un bloque de 60). Devuelve el spec normalizado ("3x30+2x25") o vacío si no se entiende.
+// "1h" (= un bloque de 60); un «|» suelto marca un separador visual entre grupos (opcional: "6x30 | 5x20").
+// Devuelve el spec normalizado ("3x30+2x25") o vacío si no se entiende.
 QString normalizeCombo(const QString& text);
 
 // "3×30 + 2×25" / "4h" para mostrar.

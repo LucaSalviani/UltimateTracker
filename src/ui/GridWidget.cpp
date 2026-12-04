@@ -148,6 +148,7 @@ void GridWidget::rebuild()
 {
     m_pomos = m_real;
     m_byDay.clear();
+    m_sepIds.clear();
     for (int i = 0; i < m_pomos.size(); ++i)
         m_byDay[m_pomos[i].day].append(i);
     // Fantasmas: los cuadraditos de la meta que faltan, a continuación de los reales.
@@ -159,6 +160,7 @@ void GridWidget::rebuild()
             g.day = it.key();
             g.folderId = gh.folder;   // B2: con actividad va en su grupo
             g.plannedSec = gh.minutes * 60;
+            if (gh.sepBefore) m_sepIds.insert(g.id);
             // M21: puede estar a medias (por tiempo acumulado).
             g.studiedSec = int(g.plannedSec * qBound(0.0, gh.fill, 1.0));
             g.status = PomoStatus::Completed;
@@ -300,13 +302,21 @@ GridWidget::Layout GridWidget::layoutGroups(const QRectF& area, const QVector<QV
                 const double numH = (tiles::style().numberPos == 1 && !isGhost(m_pomos[idx])) ? qBound(9.0, k * 0.26, 15.0) : 0;
                 // Un pomodoro encadenado (sin recreo) va pegado al anterior.
                 if (i > 0 && m_pomos[idx].linked && x > area.left()) x -= gap - kLinkGap;
-                if (x + s > area.right() + 0.01 && x > area.left()) {
+                // Separador de la meta («6x30 | 5x20»): un poco más de aire antes del primero del grupo siguiente.
+                const bool sep = m_sepIds.contains(m_pomos[idx].id) && x > area.left();
+                const double sepExtra = sep ? gap * 1.6 + 3 : 0;
+                if (x + sepExtra + s > area.right() + 0.01 && x > area.left()) {
                     closeRow();
                     x = area.left();
                     y += rowH + gap * (groupGaps ? 1.7 : 1.0);   // recuadros: que no se toquen entre renglones
                     rowH = 0;
+                } else {
+                    x += sepExtra;
                 }
-                if (lay) lay->placed.append({QRectF(x, y, qMin(s, area.width()), sh), idx});
+                if (lay) {
+                    if (sep) lay->sepAt.append(int(lay->placed.size()));
+                    lay->placed.append({QRectF(x, y, qMin(s, area.width()), sh), idx});
+                }
                 x += s + gap;
                 rowH = qMax(rowH, sh + numH);
             }
@@ -452,6 +462,22 @@ void GridWidget::paintSquares(QPainter& p, const QRectF& area, const QDate& day,
             p.setBrush(Qt::NoBrush);
             p.drawPath(it.value().simplified());
         }
+    }
+    // Separadores de la meta: una barrita fina y redondeada entre grupos, del tono de los cuadraditos punteados.
+    for (int j : lay.sepAt) {
+        if (j <= 0 || j >= lay.placed.size()) continue;
+        const QRectF& prev = lay.placed[j - 1].rect;
+        const QRectF& next = lay.placed[j].rect;
+        const bool sameRow = prev.right() <= next.left() && qAbs(prev.bottom() - next.bottom()) < 1.0;
+        // Si el grupo siguiente empieza en otro renglón, la barra cierra el renglón anterior.
+        const QRectF& ref = sameRow ? next : prev;
+        const double cx = sameRow ? (prev.right() + next.left()) / 2 : prev.right() + lay.gap + 1.5;
+        const double th = qBound(2.0, ref.height() * 0.05, 3.5);
+        QColor c = theme::textDim;
+        c.setAlphaF(0.6);
+        p.setPen(QPen(c, th, Qt::SolidLine, Qt::RoundCap));
+        const double inset = ref.height() * 0.06 + th / 2;
+        p.drawLine(QPointF(cx, ref.top() + inset), QPointF(cx, ref.bottom() - inset));
     }
     // "Súper pomodoro": un puente une a los que se hicieron sin recreo.
     for (int k = 1; k < lay.placed.size(); ++k) {

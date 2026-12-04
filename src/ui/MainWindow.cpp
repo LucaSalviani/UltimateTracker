@@ -2635,7 +2635,7 @@ void MainWindow::refreshGoals()
         for (int i = 0; i < parsed.blocks.size(); ++i) {
             const int rest = rem[i];
             if (rest < 3) continue;
-            left.append({rest, parsed.folders.value(i), 0.0, i});
+            left.append({rest, parsed.folders.value(i), 0.0, i, parsed.sepBefore.value(i) && !left.isEmpty()});
         }
         if (!left.isEmpty()) ghosts.insert(d, left);
     }

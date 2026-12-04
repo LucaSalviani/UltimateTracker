@@ -952,6 +952,15 @@ private slots:
         QCOMPARE(goals::normalizeCombo("2x1h"), QString("2x60"));
         QCOMPARE(goals::normalizeCombo("1h30"), QString("1x90"));
         QVERIFY(goals::normalizeCombo("hola").isEmpty());
+        // separadores opcionales «|»: sólo entre grupos, sin duplicar ni en los bordes
+        QCOMPARE(goals::normalizeCombo("6x30 | 5x20"), QString("6x30+|+5x20"));
+        QCOMPARE(goals::normalizeCombo("| 6x30 || 5x20 |"), QString("6x30+|+5x20"));
+        const auto sp = goals::parse("6x30+|+5x20", 25);
+        QVERIFY(sp.ok);
+        QCOMPARE(sp.blocks.size(), 11);
+        QCOMPARE(sp.sepBefore.value(6), true);
+        QCOMPARE(sp.sepBefore.value(5), false);
+        QCOMPARE(sp.totalMin, 280);
         const auto c = goals::parse("3x30+2x25", 25);
         QVERIFY(c.ok);
         QCOMPARE(c.blocks, (QVector<int>{30, 30, 30, 25, 25}));

@@ -37,6 +37,23 @@ std::optional<GoalRule> oneOffOn(const QVector<GoalRule>& rules, const QDate& d)
 }
 } // namespace
 
+namespace {
+Part partOf(const QString& raw)
+{
+    Part pt;
+    QString part = raw.trimmed();
+    const int at = part.indexOf('@');
+    if (at >= 0) {
+        pt.folder = part.mid(at + 1).toLongLong();
+        part = part.left(at);
+    }
+    const QStringList nx = part.split('x');
+    pt.count = nx.size() == 2 ? nx[0].toInt() : 1;
+    pt.minutes = nx.size() == 2 ? nx[1].toInt() : nx[0].toInt();
+    return pt;
+}
+} // namespace
+
 Parsed parse(const QString& spec, int pomodoroMin)
 {
     Parsed out;
@@ -50,15 +67,23 @@ Parsed parse(const QString& spec, int pomodoroMin)
         const int n = (out.totalMin + len - 1) / len;
         out.blocks = QVector<int>(qMin(n, 60), len);
         out.folders = QVector<qint64>(out.blocks.size(), 0);
+        out.sepBefore = QVector<bool>(out.blocks.size(), false);
         out.ok = true;
         return out;
     }
-    for (const Part& pt : parts(s)) {
+    // Un «|» (separador visual) entre dos grupos se anota en el primer bloque que le sigue; al principio,
+    // al final o repetido no cuenta. `parts()` los ignora, así que se recorre el texto aparte.
+    bool pendingSep = false;
+    for (const QString& raw : s.split('+', Qt::SkipEmptyParts)) {
+        if (raw.trimmed() == QLatin1String("|")) { pendingSep = !out.blocks.isEmpty(); continue; }
+        const Part pt = partOf(raw);
         if (pt.count <= 0 || pt.minutes <= 0) return Parsed{};
         for (int i = 0; i < pt.count && out.blocks.size() < 60; ++i) {
             out.blocks.append(pt.minutes);
             out.folders.append(pt.folder);
+            out.sepBefore.append(i == 0 && pendingSep);
         }
+        pendingSep = false;
         out.totalMin += pt.count * pt.minutes;
     }
     out.ok = !out.blocks.isEmpty();
@@ -70,17 +95,8 @@ QVector<Part> parts(const QString& spec)
     QVector<Part> out;
     if (spec.startsWith(QLatin1String("t:"))) return out;
     for (const QString& raw : spec.split('+', Qt::SkipEmptyParts)) {
-        Part pt;
-        QString part = raw.trimmed();
-        const int at = part.indexOf('@');
-        if (at >= 0) {
-            pt.folder = part.mid(at + 1).toLongLong();
-            part = part.left(at);
-        }
-        const QStringList nx = part.split('x');
-        pt.count = nx.size() == 2 ? nx[0].toInt() : 1;
-        pt.minutes = nx.size() == 2 ? nx[1].toInt() : nx[0].toInt();
-        out.append(pt);
+        if (raw.trimmed() == QLatin1String("|")) continue;   // separador visual: no es un bloque
+        out.append(partOf(raw));
     }
     return out;
 }
@@ -167,10 +183,15 @@ QString normalizeCombo(const QString& text)
     t.replace('*', 'x');
     t.replace(',', '+');
     t.replace(';', '+');
+    t.replace('|', QStringLiteral("+|+"));   // separador visual opcional (también vale «6x30 | 5x20»)
     QStringList parts;
     for (const QString& raw : t.split('+', Qt::SkipEmptyParts)) {
         const QString part = raw.trimmed();
         if (part.isEmpty()) continue;
+        if (part == QLatin1String("|")) {
+            if (!parts.isEmpty() && parts.last() != QLatin1String("|")) parts << QStringLiteral("|");   // solo entre grupos
+            continue;
+        }
         const QStringList nx = part.split('x');
         int count = 1, min = 0;
         if (nx.size() == 2) {
@@ -182,6 +203,7 @@ QString normalizeCombo(const QString& text)
         if (count <= 0 || count > 40 || min <= 0 || min > 600) return {};
         parts << QStringLiteral("%1x%2").arg(count).arg(min);
     }
+    while (!parts.isEmpty() && parts.last() == QLatin1String("|")) parts.removeLast();   // uno al final no separa nada
     return parts.join('+');
 }
 
@@ -193,6 +215,7 @@ QString describe(const QString& spec)
     s.remove(at);
     s.replace('x', QChar(0x00d7));
     s.replace('+', QStringLiteral(" + "));
+    s.replace(QStringLiteral(" + | + "), QStringLiteral("  |  "));
     return s;
 }
 

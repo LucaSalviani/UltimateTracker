@@ -126,7 +126,7 @@ class GoalPreview : public QWidget {
 public:
     explicit GoalPreview(QWidget* parent = nullptr);
     // B2: cuánto lleva cada bloque (0..1) y el color de su actividad (inválido = cualquiera).
-    void setBlocks(const QVector<int>& blocks, const QVector<double>& fills, const QVector<QColor>& colors = {});
+    void setBlocks(const QVector<int>& blocks, const QVector<double>& fills, const QVector<QColor>& colors = {}, const QVector<bool>& seps = {});
     QSize sizeHint() const override;
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int w) const override;
@@ -139,6 +139,7 @@ private:
     QVector<int>    m_blocks;
     QVector<double> m_fills;
     QVector<QColor> m_colors;
+    QVector<bool>   m_seps;   // separador «|» antes de cada bloque
 };
 
 // M17: filas "[−] 3 [+]  ×  [−] 30m [+]" para armar el objetivo por pomodoros.

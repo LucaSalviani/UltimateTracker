@@ -24,6 +24,7 @@
 - **Pomodoros a tu medida:** la duración que quieras, y cada uno arranca cuando vos le das play.
 - **Recreos con alarma.** El tiempo muerto entre un pomodoro y otro, sin recreo ni estudio, se anota aparte como "recreo indebido" para que lo veas. Cuando terminás de estudiar, **Me voy** (debajo del reloj) cierra la sesión y lo que sigue no cuenta como recreo indebido.
 - **Objetivo del día:** decí qué querés lograr hoy (tecla **G**) y la grilla te muestra lo que falta. Te dice cuánto es de estudio y cuánto con los recreos. Se puede repetir todos los días o algunos días de la semana.
+  - *Separadores:* en el modo texto podés poner `|` entre grupos (ej. `6x30 | 5x20`) y se dibuja una barrita fina entre ellos en la grilla. Es opcional y no cambia las cuentas.
 - **Tarjeta del día:** la primera vez que abrís la app en el día, cómo te fue ayer, tu racha, los comodines que te quedan y con qué actividad arrancás.
 - **Estadísticas** por día, semana, mes y año, con mapa de calor, rachas y la opción de exportar todo a Excel (CSV).
 - **Hitos para motivarte:**
