@@ -356,16 +356,18 @@ QWidget* SettingsDialog::pageTimer()
     m_guardPause = new QCheckBox(QStringLiteral("Pausar el pomodoro (el rato cuenta como recreo indebido)"), w);
     m_guardPause->setChecked(m_db->setting("guard_pause", 1).toBool());
     m_guardGrace = spin(0, 300, m_db->setting("guard_grace", 20).toInt(), QStringLiteral(" s"), w);
+    m_guardSnooze = spin(1, 240, m_db->setting("guard_snooze_min", 10).toInt(), QStringLiteral(" min"), w);
     m_guardWords = new QLineEdit(m_db->setting("guard_words", FocusGuard::defaultWords().join(QStringLiteral(", "))).toString(), w);
     m_guardWords->setPlaceholderText(QStringLiteral("Instagram, WhatsApp, YouTube…"));
     auto* gform = new QFormLayout;
     gform->addRow(QStringLiteral("Tiempo de gracia"), m_guardGrace);
+    gform->addRow(QStringLiteral("Tolerancia de «Es importante»"), m_guardSnooze);
     gform->addRow(QStringLiteral("Qué cuenta como distracción"), m_guardWords);
     lay->addWidget(m_guardOn);
     lay->addWidget(m_guardPause);
     lay->addLayout(gform);
-    lay->addWidget(note(QStringLiteral("Mira solo el programa y el título de la ventana al frente; todo queda en tu PC."), w));
-    for (QWidget* x : {static_cast<QWidget*>(m_guardPause), static_cast<QWidget*>(m_guardGrace), static_cast<QWidget*>(m_guardWords)}) {
+    lay->addWidget(note(QStringLiteral("«Es importante» deja de avisar ese rato; «Volver al pomodoro» minimiza la ventana que te distrajo. Mira solo el programa y el título de la ventana al frente; todo queda en tu PC."), w));
+    for (QWidget* x : {static_cast<QWidget*>(m_guardPause), static_cast<QWidget*>(m_guardGrace), static_cast<QWidget*>(m_guardSnooze), static_cast<QWidget*>(m_guardWords)}) {
         x->setEnabled(m_guardOn->isChecked());
         connect(m_guardOn, &QCheckBox::toggled, x, &QWidget::setEnabled);
     }
@@ -905,6 +907,7 @@ void SettingsDialog::accept()
     m_db->setSetting("guard_on", m_guardOn->isChecked() ? 1 : 0);
     m_db->setSetting("guard_pause", m_guardPause->isChecked() ? 1 : 0);
     m_db->setSetting("guard_grace", m_guardGrace->value());
+    m_db->setSetting("guard_snooze_min", m_guardSnooze->value());
     m_db->setSetting("guard_words", m_guardWords->text());
 
     m_db->setSetting("accent_strong", m_strong->isChecked() ? 1 : 0);

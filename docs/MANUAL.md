@@ -190,3 +190,7 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 - **Novedades (beta 48):** la pastilla del gráfico se llama **Cambiar escala** (flechita vertical + texto, sin tilde). Prendida se rellena; apagada es gris. Mismo funcionamiento: con la misma escala, las mismas horas miden lo mismo en todas las semanas.
 
 - **Novedades (beta 49):** el ícono de *Cambiar escala* es ahora una reglita fina.
+
+## Concentración y distracciones (beta 56)
+- **Concentración** (Estadísticas › vista avanzada): mide qué tan seguido y cuánto pausás un pomodoro. Menos pausas y más cortas = más puntaje (0–100). Click en la tarjeta: cantidad de pausas, duración promedio y más larga, y en qué parte del pomodoro pausás (principio, mitad o final). También está en el informe completo y en los CSV.
+- **Distracciones** (Ajustes › Cronómetro › Distracciones): elegís cuánto tiempo no te vuelve a avisar «Es importante» (10 min por defecto). En el cartel rojo, «Volver al pomodoro» además minimiza la ventana que te distrajo.

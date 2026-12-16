@@ -942,17 +942,19 @@ QWidget* MainWindow::buildDeck()
         if (pause) m_session->pause();
         m_sounds->startAlarm();
         QTimer::singleShot(2500, m_sounds, &Sounds::stopAlarm);
+        m_guardAlarm->setSnoozeMin(qBound(1, m_db->setting("guard_snooze_min", 10).toInt(), 240));
         m_guardAlarm->showFor(what, pause);
     });
     connect(m_guardAlarm, &FocusAlarm::backToWork, this, [this] {
         m_sounds->stopAlarm();
         if (m_guardPaused && m_session->state() == SessionController::State::Paused) m_session->resume();
         m_guardPaused = false;
+        m_guard->minimizeOffender();   // beta 56: «Volver al pomodoro» también minimiza lo que te distrajo
         bringToFront();
     });
     connect(m_guardAlarm, &FocusAlarm::needed, this, [this] {
         m_sounds->stopAlarm();
-        m_guard->snooze(600);
+        m_guard->snooze(qBound(1, m_db->setting("guard_snooze_min", 10).toInt(), 240) * 60);
         if (m_guardPaused && m_session->state() == SessionController::State::Paused) m_session->resume();
         m_guardPaused = false;
     });

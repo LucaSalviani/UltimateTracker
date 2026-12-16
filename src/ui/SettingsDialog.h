@@ -87,6 +87,7 @@ private:
     QCheckBox* m_guardOn = nullptr;      // Mejoras 3.0: distracciones
     QCheckBox* m_guardPause = nullptr;
     QSpinBox*  m_guardGrace = nullptr;
+    QSpinBox*  m_guardSnooze = nullptr;
     QLineEdit* m_guardWords = nullptr;
 
     // Cronómetro

@@ -261,11 +261,41 @@ QString html(const Database& db, const QDateTime& now)
     tile(dur(double(breaks)), QStringLiteral("en recreos"));
     tile(dur(double(undue)), QStringLiteral("tiempo muerto"));
     tile(dur(double(paused)), QStringLiteral("recreo indebido (pausas)"));
+    const auto allPauses = insights::pomoPauses(db, first, today, nullptr);
+    const insights::Concentration conc = insights::concentration(allPauses);
+    tile(conc.score >= 0 ? QStringLiteral("%1 / 100").arg(qRound(conc.score)) : QStringLiteral("—"), QStringLiteral("concentración (menos pausas = más)"));
     tile(bestDayV ? dur(double(bestDayV)) : QStringLiteral("—"), bestDayV ? QStringLiteral("mejor día (%1)").arg(esc(fmt::shortDate(bestDay))) : QStringLiteral("mejor día"));
     tile(bestWeek && bestWeek->study ? dur(double(bestWeek->study)) : QStringLiteral("—"), QStringLiteral("mejor semana"));
     tile(moodN ? QStringLiteral("%1 / 5").arg(num(moodSum / moodN)) : QStringLiteral("—"), QStringLiteral("ánimo promedio (%1 días)").arg(moodN));
     tile(QStringLiteral("%1 %").arg(num(study / 36000000.0 * 100)), QStringLiteral("camino a las 10.000 h"));
     h += QStringLiteral("</div></section>");
+
+    // Concentración: las pausas con un pomodoro en curso (cuántas, cuánto duraron y en qué momento)
+    if (conc.pomos > 0) {
+        h += QStringLiteral("<section class='card'><h2>Concentración</h2><p class='lead'>%1 · %2 de %3 pomodoros sin ninguna pausa. "
+                            "Menos pausas y más cortas = más concentración (0–100, ponderada por lo estudiado).</p>")
+                 .arg(esc(conc.label()), QString::number(conc.clean), QString::number(conc.pomos));
+        h += table(QStringList{"Dato", "Valor"}, QVector<QStringList>{
+                   {QStringLiteral("Concentración"), QStringLiteral("%1 / 100").arg(qRound(conc.score))},
+                   {QStringLiteral("Pausas"), QStringLiteral("%1 (%2 por pomodoro)").arg(conc.pauses).arg(num(conc.perPomo()))},
+                   {QStringLiteral("Tiempo en pausa"), dur(double(conc.pauseSec))},
+                   {QStringLiteral("Duración promedio"), conc.pauses ? dur(conc.avgPauseSec()) : QStringLiteral("—")},
+                   {QStringLiteral("La más larga"), conc.pauses ? dur(double(conc.maxPauseSec)) : QStringLiteral("—")},
+                   {QStringLiteral("Al principio / a la mitad / hacia el final"), QStringLiteral("%1 / %2 / %3").arg(conc.thirds[0]).arg(conc.thirds[1]).arg(conc.thirds[2])}});
+        // mes a mes
+        QMap<QString, QVector<insights::PomoPauses>> byMonth;
+        for (const auto& pp : allPauses) byMonth[pp.day.toString(QStringLiteral("yyyy-MM"))].append(pp);
+        QVector<QStringList> mrows;
+        for (auto it = byMonth.cend(); it != byMonth.cbegin();) {
+            --it;
+            const auto c = insights::concentration(it.value());
+            mrows << QStringList{esc(it.key()), c.score >= 0 ? QStringLiteral("%1 / 100").arg(qRound(c.score)) : QStringLiteral("—"), QString::number(c.pomos),
+                                 QString::number(c.clean), QString::number(c.pauses), dur(double(c.pauseSec))};
+            if (mrows.size() >= 24) break;
+        }
+        h += QStringLiteral("<h3>Mes a mes</h3>") + table(QStringList{"Mes", "Concentración", "Pomodoros", "Sin pausas", "Pausas", "Tiempo en pausa"}, mrows);
+        h += QStringLiteral("</section>");
+    }
 
     // Evolución semana a semana
     auto trendSentence = [&](const QVector<Period>& ps, const QString& unit) {
@@ -426,9 +456,10 @@ QString daysCsv(const Database& db, const QDateTime& now)
     const auto diaries = db.dayDiaries(QDate(2000, 1, 1), today);
     for (auto it = diaries.cbegin(); it != diaries.cend(); ++it) first = qMin(first, it.key());
     const auto daily = insights::daily(db, first, today, nullptr, now);
+    const auto concByDay = insights::concentrationByDay(insights::pomoPauses(db, first, today, nullptr));
     auto m = [](qint64 s) { return QString::number(s / 60.0, 'f', 1).replace(QLatin1Char('.'), QLatin1Char(',')); };
     QString out = QString::fromUtf8("\xEF\xBB\xBF");
-    out += QStringLiteral("fecha;día;estudio (min);pomodoros;recreos (min);tiempo muerto (min);recreo indebido (min);inactivo (min);sesiones;ánimo (1-5);nota del día;programa más usado;uso de programas (min)\r\n");
+    out += QStringLiteral("fecha;día;estudio (min);pomodoros;recreos (min);tiempo muerto (min);recreo indebido (min);inactivo (min);sesiones;pausas;minutos en pausa;concentración (0-100);ánimo (1-5);nota del día;programa más usado;uso de programas (min)\r\n");
     QHash<QDate, QString> topApp;
     QHash<QDate, qint64> appSec;
     for (const auto& r : appusage::byDayApp(db, first, today)) {   // ya vienen de más a menos usado dentro de cada día
@@ -439,7 +470,11 @@ QString daysCsv(const Database& db, const QDateTime& now)
         const insights::DayStat s = daily.value(d);
         const auto dd = diaries.value(d);
         QStringList cells{d.toString(Qt::ISODate), QString::fromUtf8(kDay[d.dayOfWeek() - 1]), m(s.study), QString::number(s.pomos), m(s.breaks), m(s.undue), m(s.paused), m(s.inactive),
-                          QString::number(s.sessions), dd.mood ? QString::number(dd.mood) : QString(), dd.note, topApp.value(d), appSec.contains(d) ? m(appSec.value(d)) : QString()};
+                          QString::number(s.sessions),
+                          concByDay.contains(d) ? QString::number(concByDay.value(d).pauses) : QString(),
+                          concByDay.contains(d) ? m(concByDay.value(d).pauseSec) : QString(),
+                          concByDay.contains(d) && concByDay.value(d).score >= 0 ? QString::number(qRound(concByDay.value(d).score)) : QString(),
+                          dd.mood ? QString::number(dd.mood) : QString(), dd.note, topApp.value(d), appSec.contains(d) ? m(appSec.value(d)) : QString()};
         for (QString& c : cells) c = csvexport::escape(c);
         out += cells.join(QLatin1Char(';')) + QStringLiteral("\r\n");
     }

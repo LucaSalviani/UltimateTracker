@@ -66,4 +66,35 @@ Rhythm rhythm(const Database& db, const QDate& from, const QDate& to, const QSet
 void recordWeekGoal(Database& db, const QDate& monday, int goalMin);
 QMap<QDate, int> weekGoals(const Database& db);   // lunes → minutos
 
+// Beta 56: Concentración. Las pausas con un pomodoro en curso (Interval Pause) por pomodoro:
+// cuántas, cuánto duraron y en qué momento. Menos pausas y más cortas = más concentración.
+struct PomoPauses {
+    qint64 pomoId = 0;
+    QDate  day;
+    qint64 folderId = 0;
+    int    studiedSec = 0;
+    int    count = 0;
+    int    pauseSec = 0;
+    int    maxPauseSec = 0;
+    double frac[16] = {};      // en qué parte del pomodoro (0 = al arrancar, 1 = al terminar) fue cada pausa
+    double score() const;      // 0–100 de este pomodoro
+};
+// Solo pomodoros terminados con cronómetro (no los marcados a mano) y de 1 min o más.
+QVector<PomoPauses> pomoPauses(const Database& db, const QDate& from, const QDate& to, const QSet<qint64>* folders);
+
+struct Concentration {
+    int    pomos = 0;          // pomodoros medidos
+    int    clean = 0;          // sin ninguna pausa
+    int    pauses = 0;
+    qint64 pauseSec = 0;
+    qint64 maxPauseSec = 0;
+    int    thirds[3] = {};     // pausas en el primer, segundo y último tercio del pomodoro
+    double score = -1;         // 0–100, ponderado por lo estudiado; -1 = sin datos
+    double avgPauseSec() const { return pauses ? double(pauseSec) / pauses : 0; }
+    double perPomo() const { return pomos ? double(pauses) / pomos : 0; }
+    QString label() const;     // «Muy concentrado», «Concentrado», «Con interrupciones», «Disperso»
+};
+Concentration concentration(const QVector<PomoPauses>& v);
+QMap<QDate, Concentration> concentrationByDay(const QVector<PomoPauses>& v);
+
 } // namespace insights

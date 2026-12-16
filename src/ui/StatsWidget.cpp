@@ -67,6 +67,8 @@ struct StatsData {
     bool fixedScale = false;
     qint64 studyToday = 0, studyYesterday = 0, studyWeek = 0;   // beta 33: tarjeta Estudio (siempre del día de hoy y la semana en curso)
     QMap<QDate, qint64> byDay;
+    QVector<insights::PomoPauses> pomoPauses;      // beta 56: pausas por pomodoro (Concentración)
+    insights::Concentration conc;
     QVector<insights::Session> sessions;           // Mejoras 5.1
     QMap<QDate, insights::DayStat> daily;          // Mejoras 4.0: por día (estudio, pomodoros, indebido, inactivo)
     QHash<QDate, Database::DayDiary> diary;         // nota y ánimo
@@ -109,13 +111,13 @@ struct StatsData {
 // Mejoras 6.0: tarjetas sueltas. Cada vista (simple / avanzada) guarda las suyas.
 static const QStringList& allCards()
 {
-    static const QStringList l = {"streak", "study", "focus", "breaks", "undue", "paused", "inactive", "sessions", "goals", "daygoal", "mark", "startgoal", "weekly", "records", "level", "chart", "folders"};
+    static const QStringList l = {"streak", "study", "focus", "breaks", "undue", "paused", "inactive", "sessions", "concentration", "goals", "daygoal", "mark", "startgoal", "weekly", "records", "level", "chart", "folders"};
     return l;
 }
 static QString cardName(const QString& id)
 {
     static const QMap<QString, QString> m = {{"streak", "Racha"}, {"study", "Estudio"}, {"focus", "Foco %"}, {"breaks", "Recreos"},
-        {"undue", "Tiempo muerto"}, {"paused", "Recreo indebido"}, {"inactive", "Horas inactivas"}, {"sessions", "Sesiones"}, {"goals", "Objetivos"}, {"daygoal", "Objetivo de hoy"},
+        {"undue", "Tiempo muerto"}, {"paused", "Recreo indebido"}, {"inactive", "Horas inactivas"}, {"sessions", "Sesiones"}, {"concentration", "Concentración"}, {"goals", "Objetivos"}, {"daygoal", "Objetivo de hoy"},
         {"mark", "Marca de hoy"}, {"startgoal", "Arranque"}, {"weekly", "Meta semanal"}, {"records", "Tus récords"}, {"level", "Nivel global"}, {"chart", "Gráfico"}, {"folders", "Actividades"}};
     return m.value(id, id);
 }
@@ -124,7 +126,7 @@ static QSet<QString> defaultCards(bool simple)
     QSet<QString> s;
     for (const QString& id : allCards()) {
         const bool advancedOnly = id == QLatin1String("breaks") || id == QLatin1String("undue") || id == QLatin1String("paused") || id == QLatin1String("inactive") ||
-                                  id == QLatin1String("sessions") || id == QLatin1String("level");
+                                  id == QLatin1String("sessions") || id == QLatin1String("concentration") || id == QLatin1String("level");
         if (!simple || !advancedOnly) s.insert(id);
     }
     return s;
@@ -177,7 +179,7 @@ static QVector<StatsData::Item> defaultGrid(bool simple)
             {"streak", 16, 20, 0, 0}, {"study", 12, 20, 16, 0}, {"records", 20, 28, 28, 0},
             {"focus", 8, 8, 0, 20}, {"mark", 8, 8, 8, 20}, {"weekly", 12, 8, 16, 20},
             {"goals", 16, 8, -1, -1}, {"daygoal", 16, 8, -1, -1},
-            {"breaks", 12, 8, -1, -1}, {"undue", 12, 8, -1, -1}, {"paused", 12, 8, -1, -1}, {"inactive", 12, 8, -1, -1}, {"sessions", 12, 8, -1, -1},
+            {"breaks", 12, 8, -1, -1}, {"undue", 12, 8, -1, -1}, {"paused", 12, 8, -1, -1}, {"inactive", 12, 8, -1, -1}, {"sessions", 12, 8, -1, -1}, {"concentration", 12, 8, -1, -1},
             {"startgoal", 16, 8, -1, -1}, {"level", 16, 8, -1, -1},
             {"chart", 48, 28, 0, 28}, {"folders", 48, 28, 0, 56}};
         for (const auto& x : d) { StatsData::Item it{QString::fromLatin1(x.id), x.c, x.r}; it.x = x.x; it.y = x.y; v.append(it); }
@@ -185,7 +187,7 @@ static QVector<StatsData::Item> defaultGrid(bool simple)
         static const D d[] = {
             {"streak", 16, 14, 0, 0}, {"study", 12, 14, 16, 0}, {"records", 20, 14, 28, 0},
             {"breaks", 12, 8, 0, 14}, {"undue", 12, 8, 12, 14}, {"paused", 12, 8, 24, 14}, {"inactive", 12, 8, 36, 14},
-            {"sessions", 9, 8, 0, 22}, {"focus", 9, 8, 9, 22}, {"goals", 10, 8, 18, 22}, {"startgoal", 10, 8, 28, 22}, {"daygoal", 10, 8, 38, 22},
+            {"sessions", 8, 8, 0, 22}, {"focus", 8, 8, 8, 22}, {"goals", 8, 8, 16, 22}, {"startgoal", 8, 8, 24, 22}, {"daygoal", 8, 8, 32, 22}, {"concentration", 8, 8, 40, 22},
             {"mark", 16, 12, 0, 30}, {"weekly", 16, 12, 16, 30}, {"level", 16, 12, 32, 30},
             {"chart", 48, 28, 0, 42}, {"folders", 48, 36, 0, 70}};
         for (const auto& x : d) { StatsData::Item it{QString::fromLatin1(x.id), x.c, x.r}; it.x = x.x; it.y = x.y; v.append(it); }
@@ -1061,6 +1063,10 @@ private:
             {"undue", QStringLiteral("Tiempo muerto"), fmt::hours(data.totals.undue), QString(), data.totals.undue > 0 ? theme::squareFinal.lighter(125) : theme::text},
             {"paused", QStringLiteral("Recreo indebido"), fmt::hours(data.totals.paused), QString(), data.totals.paused > 0 ? theme::squareFinal.lighter(125) : theme::text},
             {"inactive", QStringLiteral("Horas inactivas"), fmt::hours(data.totals.inactive), QString(), theme::textDim},
+            {"concentration", QStringLiteral("Concentración"),
+             data.conc.score >= 0 ? QStringLiteral("%1 / 100").arg(qRound(data.conc.score)) : QStringLiteral("—"),
+             data.conc.score >= 0 ? QStringLiteral("%1 · %2").arg(data.conc.label(), data.conc.pauses ? QStringLiteral("%1 pausa%2").arg(data.conc.pauses).arg(data.conc.pauses == 1 ? "" : "s") : QStringLiteral("sin pausas")) : QString(),
+             data.conc.score >= 75 ? theme::breakAccent : data.conc.score >= 0 ? theme::squareFinal.lighter(125) : theme::textDim},
             {"sessions", QStringLiteral("Sesiones"),
              data.sessions.isEmpty() ? QStringLiteral("0") : QStringLiteral("%1 · prom. %2").arg(data.sessions.size()).arg(fmt::duration(int(sesSec / data.sessions.size()))), QString(), theme::text}};
         return smalls;
@@ -1902,12 +1908,15 @@ void StatsWidget::refresh()
         }
     }
     d.sessions = insights::sessions(*m_db, d.from, qMin(d.to, now.date().addDays(1)), d.filter);
+    d.pomoPauses = insights::pomoPauses(*m_db, d.from, qMin(d.to, now.date().addDays(1)), d.filter);
+    d.conc = insights::concentration(d.pomoPauses);
     d.simple = !m_db->setting("stats_advanced", 0).toBool();
     d.profile = m_db->setting("stats_profile_active", "").toString();
     migrateGrid();
     migrateGridFine();
     migrateGridTidy();
     migrateDayGoalCard();
+    migrateConcentrationCard();
     d.grid = parseGrid(m_db->setting(gridKey(d.simple)).toString(), d.simple);
     if (!m_db->setting("stats_paused_migrated", 0).toBool()) {   // beta 19: la tarjeta nueva aparece junto a «Tiempo muerto»
         for (bool sm : {true, false}) {
@@ -2141,6 +2150,9 @@ QString StatsWidget::tipFor(const QString& key) const
         return QStringLiteral("<b>Foco: %1</b><br>De todo el tiempo de sesión, cuánto fue de %2 de verdad.")
                    .arg(den > 0 ? QStringLiteral("%1 %").arg(qRound(100.0 * d.totals.study / den)) : QStringLiteral("—"), d.studyLabel.toLower()) + more;
     }
+    if (key == "concentration")
+        return d.conc.score >= 0 ? QStringLiteral("<b>Concentración: %1 / 100</b><br>%2 · menos pausas y más cortas = más concentración.").arg(qRound(d.conc.score)).arg(d.conc.label()) + more
+                                 : QStringLiteral("<b>Concentración</b><br>Todavía no hay pomodoros para medir.");
     if (key == "sessions") return QStringLiteral("<b>Sesiones: %1</b><br>Una sesión va del primer pomodoro hasta «Me voy» o una pausa larga.").arg(d.sessions.size()) + more;
     if (key == "inactive") return QStringLiteral("<b>Horas inactivas: %1</b><br>Todo lo demás del período: dormir, comer, la vida.").arg(fmt::hours(d.totals.inactive)) + more;
     if (key == "streak") {
@@ -2374,6 +2386,21 @@ void StatsWidget::migrateDayGoalCard()
     m_db->setSetting("stats_daygoal_added", 1);
 }
 
+// Beta 56: la tarjeta «Concentración» se suma una sola vez a la vista avanzada que ya tenías armada.
+void StatsWidget::migrateConcentrationCard()
+{
+    if (m_db->setting("stats_conc_added", 0).toBool()) return;
+    const QString raw = m_db->setting(cardsKey(false), "").toString();
+    if (!raw.isEmpty()) {
+        QSet<QString> cs = parseCards(raw, false);
+        cs.insert("concentration");
+        QStringList l;
+        for (const QString& id : allCards()) if (cs.contains(id)) l << id;
+        m_db->setSetting(cardsKey(false), l.join(','));
+    }
+    m_db->setSetting("stats_conc_added", 1);
+}
+
 // Beta 29: la grilla pasó de 12 columnas x 32 px a 48 x 8 px (cada paso viejo = 4 nuevos).
 void StatsWidget::migrateGridFine()
 {
@@ -2488,6 +2515,40 @@ void StatsWidget::showDetail(const QString& key)
         html = para(dim(QStringLiteral("Foco = %1 ÷ (%1 + recreos + tiempo muerto + recreo indebido). Mide qué parte del tiempo de sesión estuviste de verdad en lo tuyo; "
                                        "el tiempo muerto entre pomodoros lo baja.").arg(d.studyLabel.toLower()))) + table(rows);
         html += para(QStringLiteral("<br>") + dim(QStringLiteral("El detalle del recreo indebido está en su tarjeta (vista avanzada) y en cada día.")));
+    } else if (key == "concentration") {
+        title = QStringLiteral("Concentración · %1").arg(m_label->text());
+        const auto& c = d.conc;
+        if (c.score < 0) {
+            html = para(QStringLiteral("Todavía no hay pomodoros terminados para medir."));
+        } else {
+            auto pctOf = [&](int n) { return c.pauses ? QStringLiteral("%1 %").arg(qRound(100.0 * n / c.pauses)) : QStringLiteral("—"); };
+            rows << row(QStringLiteral("Concentración"), QStringLiteral("%1 / 100").arg(qRound(c.score)), c.label())
+                 << row(QStringLiteral("Pomodoros sin pausas"), QStringLiteral("%1 de %2").arg(c.clean).arg(c.pomos), QStringLiteral("%1 %").arg(qRound(100.0 * c.clean / c.pomos)))
+                 << row(QStringLiteral("Pausas"), QString::number(c.pauses), QStringLiteral("%1 por pomodoro").arg(QString::number(c.perPomo(), 'f', 1).replace('.', ',')))
+                 << row(QStringLiteral("Tiempo en pausa"), fmt::duration(int(c.pauseSec)), QString())
+                 << row(QStringLiteral("Duración promedio"), c.pauses ? fmt::duration(int(c.avgPauseSec())) : QStringLiteral("—"), QString())
+                 << row(QStringLiteral("La más larga"), c.pauses ? fmt::duration(int(c.maxPauseSec)) : QStringLiteral("—"), QString());
+            html = para(dim(QStringLiteral("Mide qué tan seguido y cuánto pausaste un pomodoro en curso: menos pausas y más cortas, más concentración. "
+                                           "Cada pomodoro puntúa por sus pausas (la duración pesa más que la cantidad) y el total se pondera por lo estudiado. "
+                                           "Los marcados a mano no cuentan."))) + table(rows);
+            if (c.pauses > 0) {
+                QStringList when;
+                when << row(QStringLiteral("Al principio"), QString::number(c.thirds[0]), pctOf(c.thirds[0]))
+                     << row(QStringLiteral("A la mitad"), QString::number(c.thirds[1]), pctOf(c.thirds[1]))
+                     << row(QStringLiteral("Hacia el final"), QString::number(c.thirds[2]), pctOf(c.thirds[2]));
+                html += para(QStringLiteral("<br>") + dim(QStringLiteral("En qué parte del pomodoro pausaste:"))) + table(when);
+            }
+            // los pomodoros con más pausas del período
+            QVector<insights::PomoPauses> worst = d.pomoPauses;
+            std::sort(worst.begin(), worst.end(), [](const auto& a, const auto& b) { return a.pauseSec > b.pauseSec; });
+            QStringList list;
+            for (const auto& pp : worst) {
+                if (pp.count == 0 || list.size() >= 8) break;
+                list << row(cap(fmt::shortDate(pp.day)), QStringLiteral("%1 de %2").arg(fmt::duration(pp.pauseSec), fmt::duration(pp.studiedSec)),
+                            QStringLiteral("%1 pausa%2").arg(pp.count).arg(pp.count == 1 ? "" : "s"));
+            }
+            if (!list.isEmpty()) html += para(QStringLiteral("<br>") + dim(QStringLiteral("Los que más pausas tuvieron:"))) + table(list);
+        }
     } else if (key == "sessions") {
         title = QStringLiteral("Sesiones · %1").arg(m_label->text());
         qint64 total = 0, longest = 0;

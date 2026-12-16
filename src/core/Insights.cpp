@@ -162,4 +162,83 @@ QMap<QDate, int> weekGoals(const Database& db)
     return out;
 }
 
+double PomoPauses::score() const
+{
+    if (studiedSec <= 0) return 100;
+    const double penalty = 2.0 * pauseSec / studiedSec + 0.05 * count;   // 1 pausa de 2 min en 25: ≈ 79
+    return 100.0 * qBound(0.0, 1.0 - penalty, 1.0);
+}
+
+QVector<PomoPauses> pomoPauses(const Database& db, const QDate& from, const QDate& to, const QSet<qint64>* folders)
+{
+    QVector<PomoPauses> out;
+    QVector<Pomodoro> ps = db.pomodorosBetween(from, to);
+    std::sort(ps.begin(), ps.end(), [](const Pomodoro& a, const Pomodoro& b) { return a.startedAt < b.startedAt; });
+    QVector<Interval> pauses;
+    for (const Interval& i : db.intervalsBetween(from.addDays(-1), to.addDays(1)))
+        if (i.kind == IntervalKind::Pause && i.seconds > 0) pauses.append(i);
+    std::sort(pauses.begin(), pauses.end(), [](const Interval& a, const Interval& b) { return a.startedAt < b.startedAt; });
+    int next = 0;
+    for (const Pomodoro& p : ps) {
+        if (p.manual || p.status == PomoStatus::Running || p.status == PomoStatus::Parked || p.studiedSec < 60) continue;
+        if (folders && !folders->contains(p.folderId)) continue;
+        PomoPauses pp;
+        pp.pomoId = p.id;
+        pp.day = p.day;
+        pp.folderId = p.folderId;
+        pp.studiedSec = p.studiedSec;
+        const qint64 end = qMax(p.endedAt, p.startedAt + p.studiedSec);
+        while (next < pauses.size() && pauses[next].startedAt < p.startedAt) ++next;   // pausas de antes de este pomodoro
+        qint64 pausedBefore = 0;
+        for (int k = next; k < pauses.size() && pauses[k].startedAt <= end; ++k) {
+            const Interval& iv = pauses[k];
+            const double elapsed = qMax<qint64>(0, iv.startedAt - p.startedAt - pausedBefore);
+            if (pp.count < 16) pp.frac[pp.count] = qBound(0.0, elapsed / qMax(1, p.studiedSec), 1.0);
+            ++pp.count;
+            pp.pauseSec += int(iv.seconds);
+            pp.maxPauseSec = qMax(pp.maxPauseSec, int(iv.seconds));
+            pausedBefore += iv.seconds;
+        }
+        out.append(pp);
+    }
+    return out;
+}
+
+Concentration concentration(const QVector<PomoPauses>& v)
+{
+    Concentration c;
+    double weighted = 0;
+    qint64 weight = 0;
+    for (const PomoPauses& p : v) {
+        ++c.pomos;
+        if (p.count == 0) ++c.clean;
+        c.pauses += p.count;
+        c.pauseSec += p.pauseSec;
+        c.maxPauseSec = qMax<qint64>(c.maxPauseSec, p.maxPauseSec);
+        for (int i = 0; i < qMin(p.count, 16); ++i) ++c.thirds[qMin(2, int(p.frac[i] * 3))];
+        weighted += p.score() * p.studiedSec;
+        weight += p.studiedSec;
+    }
+    if (weight > 0) c.score = weighted / weight;
+    return c;
+}
+
+QMap<QDate, Concentration> concentrationByDay(const QVector<PomoPauses>& v)
+{
+    QMap<QDate, QVector<PomoPauses>> by;
+    for (const PomoPauses& p : v) by[p.day].append(p);
+    QMap<QDate, Concentration> out;
+    for (auto it = by.cbegin(); it != by.cend(); ++it) out.insert(it.key(), concentration(it.value()));
+    return out;
+}
+
+QString Concentration::label() const
+{
+    if (score < 0) return QStringLiteral("Sin datos");
+    if (score >= 90) return QStringLiteral("Muy concentrado");
+    if (score >= 75) return QStringLiteral("Concentrado");
+    if (score >= 55) return QStringLiteral("Con interrupciones");
+    return QStringLiteral("Disperso");
+}
+
 } // namespace insights

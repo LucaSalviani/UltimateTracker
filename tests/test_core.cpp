@@ -731,6 +731,43 @@ private slots:
         QCOMPARE(d.value(day).sessions, 3);
     }
 
+    void concentrationFromPauses()
+    {
+        Database db;
+        QVERIFY(db.open(":memory:"));
+        const qint64 f = db.addFolder(0, "SO");
+        const QDate day(2026, 11, 21);
+        auto add = [&](int h, int m, int min) {
+            Pomodoro p; p.folderId = f; p.day = day;
+            p.startedAt = QDateTime(day, QTime(h, m)).toSecsSinceEpoch();
+            p.plannedSec = p.studiedSec = min * 60; p.endedAt = p.startedAt + p.studiedSec; p.status = PomoStatus::Completed;
+            db.insertPomodoro(p);
+            return p.startedAt;
+        };
+        const qint64 a = add(9, 0, 20);    // 2 pausas: a los 5 min (2 min) y a los 17 min de estudio (1 min)
+        add(10, 0, 25);                    // sin pausas
+        db.insertInterval(IntervalKind::Pause, day, a + 5 * 60, 120);
+        db.insertInterval(IntervalKind::Pause, day, a + 5 * 60 + 120 + 17 * 60 - 5 * 60, 60);
+        const auto v = insights::pomoPauses(db, day, day, nullptr);
+        QCOMPARE(v.size(), 2);
+        QCOMPARE(v[0].count, 2);
+        QCOMPARE(v[0].pauseSec, 180);
+        QCOMPARE(v[0].maxPauseSec, 120);
+        QVERIFY(qAbs(v[0].frac[0] - 0.25) < 0.01);
+        QVERIFY(qAbs(v[0].frac[1] - 0.85) < 0.01);
+        QCOMPARE(v[1].count, 0);
+        const auto c = insights::concentration(v);
+        QCOMPARE(c.pomos, 2);
+        QCOMPARE(c.clean, 1);
+        QCOMPARE(c.pauses, 2);
+        QCOMPARE(c.thirds[0], 1);
+        QCOMPARE(c.thirds[2], 1);
+        QVERIFY(c.score > 70 && c.score < 95);
+        QVERIFY(v[1].score() == 100);
+        QVERIFY(v[0].score() < v[1].score());
+        QCOMPARE(insights::concentrationByDay(v).value(day).pauses, 2);
+    }
+
     void routineExplainsInactive()
     {
         Database db;
@@ -1429,7 +1466,7 @@ private slots:
         const QStringList lines = csv.split("\r\n", Qt::SkipEmptyParts);
         QCOMPARE(lines.size(), 3);   // encabezado + pomodoro + recreo (el pendiente no)
         QVERIFY(lines[0].startsWith(QChar(0xFEFF)));
-        QCOMPARE(lines[1], QString("2026-10-27;10:00;10:25;pomodoro;\"Facultad / Física; II\";25,0;25,0;completo;\"dijo \"\"hola\"\"\""));
+        QCOMPARE(lines[1], QString("2026-10-27;10:00;10:25;pomodoro;\"Facultad / Física; II\";25,0;25,0;completo;\"dijo \"\"hola\"\"\";0;0,0;100"));   // + pausas, minutos en pausa y concentración
         QVERIFY(lines[2].startsWith("2026-10-27;10:25;10:30;recreo;;5,0"));
         const QSet<qint64> other{1};
         QCOMPARE(csvexport::build({p}, {}, tree, &other, false).split("\r\n", Qt::SkipEmptyParts).size(), 1);

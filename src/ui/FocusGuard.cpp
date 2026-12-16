@@ -17,7 +17,7 @@
 #endif
 
 namespace {
-struct Front { QString title; QString exe; bool ours = false; };
+struct Front { QString title; QString exe; bool ours = false; quintptr hwnd = 0; };
 
 Front frontWindow()
 {
@@ -25,6 +25,7 @@ Front frontWindow()
 #ifdef Q_OS_WIN
     const HWND h = GetForegroundWindow();
     if (!h) return f;
+    f.hwnd = quintptr(h);
     wchar_t buf[512];
     const int n = GetWindowTextW(h, buf, 512);
     f.title = QString::fromWCharArray(buf, qMax(0, n));
@@ -81,6 +82,15 @@ void FocusGuard::snooze(int seconds)
     m_fired = false;
 }
 
+void FocusGuard::minimizeOffender()
+{
+#ifdef Q_OS_WIN
+    const HWND h = reinterpret_cast<HWND>(m_offender);
+    if (h && IsWindow(h)) ShowWindow(h, SW_MINIMIZE);
+#endif
+    m_offender = 0;
+}
+
 void FocusGuard::poll()
 {
     if (QDateTime::currentSecsSinceEpoch() < m_snoozeUntil) return;
@@ -94,6 +104,7 @@ void FocusGuard::poll()
     m_awaySec += m_timer.interval() / 1000;
     if (!m_fired && m_awaySec >= m_graceSec) {
         m_fired = true;
+        m_offender = f.hwnd;
         emit distracted(hit);
     }
 }
@@ -116,17 +127,19 @@ FocusAlarm::FocusAlarm(QWidget* parent)
     back->setCursor(Qt::PointingHandCursor);
     back->setStyleSheet(QStringLiteral("QPushButton { background: white; color: #b3261e; border: none; border-radius: 12px; padding: 14px 28px; font-size: 14pt; font-weight: 700; }"
                                        "QPushButton:hover { background: #f3f3f3; }"));
-    auto* ok = new QPushButton(QStringLiteral("Era necesario (no avisar por 10 min)"), this);
-    ok->setCursor(Qt::PointingHandCursor);
-    ok->setStyleSheet(QStringLiteral("QPushButton { background: transparent; color: rgba(255,255,255,0.85); border: 1px solid rgba(255,255,255,0.5); border-radius: 12px; padding: 12px 20px; font-size: 11pt; }"
-                                     "QPushButton:hover { background: rgba(255,255,255,0.12); }"));
+    // «Es importante»: chico, pegado a la esquina de abajo a la izquierda (se acomoda en resizeEvent)
+    m_ok = new QPushButton(this);
+    m_ok->setCursor(Qt::PointingHandCursor);
+    m_ok->setStyleSheet(QStringLiteral("QPushButton { background: transparent; color: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; padding: 5px 12px; font-size: 9pt; }"
+                                       "QPushButton:hover { background: rgba(255,255,255,0.12); }"));
+    setSnoozeMin(10);
     connect(back, &QPushButton::clicked, this, [this] { hide(); emit backToWork(); });
-    connect(ok, &QPushButton::clicked, this, [this] { hide(); emit needed(); });
+    connect(m_ok, &QPushButton::clicked, this, [this] { hide(); emit needed(); });
+    back->setDefault(true);
 
     auto* buttons = new QHBoxLayout;
     buttons->setSpacing(16);
     buttons->addStretch();
-    buttons->addWidget(ok);
     buttons->addWidget(back);
     buttons->addStretch();
     auto* lay = new QVBoxLayout(this);
@@ -146,6 +159,19 @@ FocusAlarm::FocusAlarm(QWidget* parent)
         m_clock->setText(QStringLiteral("%1:%2").arg(s / 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0')));
         if (!isVisible()) m_tick.stop();
     });
+}
+
+void FocusAlarm::setSnoozeMin(int min)
+{
+    if (m_ok) m_ok->setText(QStringLiteral("Es importante · no avisar por %1 min").arg(min));
+    if (m_ok) m_ok->adjustSize();
+}
+
+void FocusAlarm::resizeEvent(QResizeEvent*)
+{
+    if (!m_ok) return;
+    m_ok->adjustSize();
+    m_ok->move(28, height() - m_ok->height() - 28);
 }
 
 void FocusAlarm::showFor(const QString& what, bool paused)
