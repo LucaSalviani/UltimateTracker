@@ -1063,9 +1063,8 @@ private:
             {"undue", QStringLiteral("Tiempo muerto"), fmt::hours(data.totals.undue), QString(), data.totals.undue > 0 ? theme::squareFinal.lighter(125) : theme::text},
             {"paused", QStringLiteral("Recreo indebido"), fmt::hours(data.totals.paused), QString(), data.totals.paused > 0 ? theme::squareFinal.lighter(125) : theme::text},
             {"inactive", QStringLiteral("Horas inactivas"), fmt::hours(data.totals.inactive), QString(), theme::textDim},
-            {"concentration", QStringLiteral("Concentración"),
-             data.conc.score >= 0 ? QStringLiteral("%1 / 100").arg(qRound(data.conc.score)) : QStringLiteral("—"),
-             data.conc.score >= 0 ? QStringLiteral("%1 · %2").arg(data.conc.label(), data.conc.pauses ? QStringLiteral("%1 pausa%2").arg(data.conc.pauses).arg(data.conc.pauses == 1 ? "" : "s") : QStringLiteral("sin pausas")) : QString(),
+            {"concentration", data.conc.pauses ? QStringLiteral("Concentración · %1 pausa%2").arg(data.conc.pauses).arg(data.conc.pauses == 1 ? "" : "s") : QStringLiteral("Concentración"),
+             data.conc.score >= 0 ? QStringLiteral("%1 / 100").arg(qRound(data.conc.score)) : QStringLiteral("—"), QString(),
              data.conc.score >= 75 ? theme::breakAccent : data.conc.score >= 0 ? theme::squareFinal.lighter(125) : theme::textDim},
             {"sessions", QStringLiteral("Sesiones"),
              data.sessions.isEmpty() ? QStringLiteral("0") : QStringLiteral("%1 · prom. %2").arg(data.sessions.size()).arg(fmt::duration(int(sesSec / data.sessions.size()))), QString(), theme::text}};
