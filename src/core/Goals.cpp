@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "core/Goals.h"
 #include "core/Database.h"
 #include "core/DayClock.h"
@@ -200,9 +201,14 @@ QVector<int> remainingBlocks(const Parsed& p, const QVector<double>& fills)
         group[f].append(i);
         rest[i] = p.blocks[i];
     }
+    // Con separadores («6x25 | 6x25») lo hecho llena los grupos en orden: si no, las barritas
+    // quedarían en el lugar equivocado (se "comerían" los últimos bloques y sobrarían los primeros).
+    const bool inOrder = std::any_of(p.sepBefore.cbegin(), p.sepBefore.cend(), [](bool b) { return b; });
     for (auto it = group.cbegin(); it != group.cend(); ++it) {
         double c = consumed.value(it.key());
-        for (int k = int(it->size()) - 1; k >= 0 && c > 0; --k) {
+        const int cnt = int(it->size());
+        for (int q = 0; q < cnt && c > 0; ++q) {
+            const int k = inOrder ? q : cnt - 1 - q;
             const int i = it->at(k);
             const double eat = qMin(rest[i], c);
             rest[i] -= eat;

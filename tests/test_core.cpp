@@ -847,6 +847,13 @@ private slots:
             const auto g2 = goals::parse("3x30+2x25", 25);
             QCOMPARE(goals::remainingBlocks(g2, goals::fillByActivity(g2, {{0, 40 * 60}}, FolderTree())), (QVector<int>{30, 30, 30, 10, 0}));
         }
+        {   // Con separadores lo hecho llena los grupos en orden: quedan las barritas donde corresponde.
+            const auto g = goals::parse("2x25+|+2x25+|+1x25", 25);
+            QVERIFY(g.ok);
+            const auto r = goals::remainingBlocks(g, goals::fillByActivity(g, {{0, 75 * 60}}, FolderTree()));
+            QCOMPARE(r, (QVector<int>{0, 0, 0, 25, 25}));
+            QVERIFY(g.sepBefore.value(2) && g.sepBefore.value(4));
+        }
         const auto rh = insights::rhythm(db, today.addDays(-39), today, nullptr);
         QVERIFY(rh.total > 0);
         qint64 cells = 0;
