@@ -42,6 +42,8 @@ public:
     // su lugar en el objetivo (para que no "salte" cuando se completa uno de adelante).
     struct Ghost { int minutes = 0; qint64 folder = 0; double fill = 0; int index = 0; bool sepBefore = false; QString sepTip; };   // sepBefore: separador «|» de la meta antes de este
     void setGoalBlocks(const QHash<QDate, QVector<Ghost>>& blocks);
+    // Barritas de la meta que caen entre pomodoros ya hechos (id real → tooltip). Se llama antes de setGoalBlocks.
+    void setRealSeps(const QHash<qint64, QString>& seps) { m_realSeps = seps; }
     // B2-1: "se fusiona": el fantasma que se completa vuela hasta el cuadradito hecho.
     void setGhostMerge(bool on) { m_ghostMerge = on; }
     void setLive(const std::optional<Pomodoro>& running, double progress);
@@ -126,6 +128,7 @@ private:
     QHash<QDate, QVector<Ghost>> m_goalBlocks;
     bool                         m_ghostMerge = false;
     QSet<qint64>                 m_sepIds;   // ids de fantasmas con un separador de la meta justo antes
+    QHash<qint64, QString>       m_realSeps;
     QHash<qint64, QString>       m_sepTips;  // beta 52: texto del recreo largo de cada separador (por id de fantasma)
     QVector<QPair<QRectF, QString>> m_sepZones;   // zonas de la barrita para el tooltip (se reconstruyen en cada paint)
     struct Dying { QRectF from; QDate day; qint64 folder = 0; int minutes = 0; qint64 at = 0; };

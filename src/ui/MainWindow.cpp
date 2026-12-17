@@ -2673,6 +2673,7 @@ void MainWindow::refreshGoals()
     QHash<QDate, QVector<Pomodoro>> byDay;
     for (const Pomodoro& p : m_db->pomodorosBetween(qMin(from, m_today), qMax(to, m_today))) byDay[p.day].append(p);
     QHash<QDate, QVector<GridWidget::Ghost>> ghosts;
+    QHash<qint64, QString> realSeps;
     for (QDate d = from; d <= to; d = d.addDays(1)) {
         const auto r = goals::resolve(rules, d);
         if (!r) continue;
@@ -2687,14 +2688,37 @@ void MainWindow::refreshGoals()
         // menos de 3 minutos no vale la pena un cuadradito y se descarta.
         // Mejoras 7.0: el resto se descuenta del final de la cola (4×25 con un primero de 40 → 25, 25, 10).
         const QVector<int> rem = goals::remainingBlocks(parsed, fills);
+        // Barritas entre los ya hechos: cae antes del primer pomodoro que arranca con la meta
+        // acumulada ≥ al borde del grupo (los de 29' o 22' no rompen la cuenta).
+        QVector<bool> realBar(parsed.blocks.size(), false);
+        if (!parsed.timeMode) {
+            QVector<Pomodoro> real = byDay.value(d);
+            std::sort(real.begin(), real.end(), [](const Pomodoro& a, const Pomodoro& b) { return a.startedAt < b.startedAt; });
+            int edge = 0;                        // minutos acumulados al inicio del bloque i
+            QVector<int> edgeAt(parsed.blocks.size(), 0);
+            for (int i = 0; i < parsed.blocks.size(); ++i) { edgeAt[i] = edge; edge += parsed.blocks[i]; }
+            double cum = 0;
+            int nextBlock = 0;
+            for (const Pomodoro& p : real) {
+                while (nextBlock < parsed.blocks.size() && !parsed.sepBefore.value(nextBlock)) ++nextBlock;
+                if (nextBlock >= parsed.blocks.size()) break;
+                if (cum > 0 && cum + 0.5 >= edgeAt[nextBlock]) {
+                    realBar[nextBlock] = true;
+                    realSeps.insert(p.id, longBreakText(parsed, nextBlock));
+                    ++nextBlock;
+                }
+                cum += p.studiedSec / 60.0;
+            }
+        }
         for (int i = 0; i < parsed.blocks.size(); ++i) {
             const int rest = rem[i];
             if (rest < 3) continue;
-            const bool sp = parsed.sepBefore.value(i) && !left.isEmpty();
+            const bool sp = parsed.sepBefore.value(i) && i > 0 && (!left.isEmpty() || !realBar[i]);
             left.append({rest, parsed.folders.value(i), 0.0, i, sp, sp ? longBreakText(parsed, i) : QString()});
         }
         if (!left.isEmpty()) ghosts.insert(d, left);
     }
+    m_grid->setRealSeps(realSeps);
     m_grid->setGoalBlocks(ghosts);
     if (m_goalPanel && m_goalPanel->isVisible()) {
         const QDate d = m_goalPanel->day();

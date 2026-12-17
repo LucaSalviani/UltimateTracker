@@ -152,6 +152,10 @@ void GridWidget::rebuild()
     m_sepTips.clear();
     for (int i = 0; i < m_pomos.size(); ++i)
         m_byDay[m_pomos[i].day].append(i);
+    for (auto it = m_realSeps.cbegin(); it != m_realSeps.cend(); ++it) {
+        m_sepIds.insert(it.key());
+        if (!it.value().isEmpty()) m_sepTips.insert(it.key(), it.value());
+    }
     // Fantasmas: los cuadraditos de la meta que faltan, a continuación de los reales.
     // (MainWindow ya descontó los hechos: acá llegan solo los que faltan.)
     for (auto it = m_goalBlocks.cbegin(); it != m_goalBlocks.cend(); ++it) {
