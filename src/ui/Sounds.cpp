@@ -81,6 +81,8 @@ void Sounds::rebuild(const char* why)
     m_alarm = make(m_alarmFile);
     m_alarm->setLoopCount(QSoundEffect::Infinite);
     m_preview = make(QString());
+    m_box = make(QStringLiteral("box_close.wav"));
+    m_box->setVolume(0.8f * m_volume);
     m_chime->setVolume(0.8f * m_volume);
     m_achievement->setVolume(0.75f * m_volume);
     m_lastUse = QDateTime::currentMSecsSinceEpoch();
@@ -167,6 +169,12 @@ void Sounds::playAchievement()
 {
     ensureFresh();
     playFx(m_achievement.get(), m_achievementOn, "logro");
+}
+
+void Sounds::playBox()
+{
+    ensureFresh();
+    playFx(m_box.get(), m_achievementOn, "caja completa");
 }
 
 void Sounds::startAlarm()

@@ -11,6 +11,7 @@ class QPushButton;
 class QButtonGroup;
 class StatsCanvas;
 class EvolutionView;
+class CollectionView;
 class QScrollArea;
 class QToolButton;
 
@@ -18,7 +19,7 @@ class QToolButton;
 class StatsWidget : public QWidget {
     Q_OBJECT
 public:
-    enum class Period { Day = 0, Week = 1, Month = 2, Year = 3, Evolution = 4 };   // Mejoras 4.0: Evolución
+    enum class Period { Day = 0, Week = 1, Month = 2, Year = 3, Evolution = 4, Collection = 5 };   // Mejoras 4.0: Evolución
 
     StatsWidget(Database* db, QWidget* parent = nullptr);
 
@@ -43,6 +44,7 @@ signals:
     void dayRequested(const QDate& day);   // Mejoras 4.0: click en un día del gráfico
     void message(const QString& text);   // M39: aviso abajo (toast)
     void editingChanged(bool on);
+    void collectionBoxClosed();            // beta 60: se llenó una caja de 10 h (suena)
 
 private:
     void shift(int dir);
@@ -66,6 +68,7 @@ private:
     StatsCanvas*  m_canvas;
     class DetailCard* m_detail = nullptr;
     EvolutionView* m_evo = nullptr;
+    CollectionView* m_collection = nullptr;
     QScrollArea*   m_scroll = nullptr;
     QScrollArea*   m_evoScroll = nullptr;
     QPushButton*   m_monthBtn = nullptr;

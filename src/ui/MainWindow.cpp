@@ -358,6 +358,7 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
         setZoom(GridWidget::Zoom::Day);
     });
     connect(m_stats, &StatsWidget::message, this, &MainWindow::toast);
+    connect(m_stats, &StatsWidget::collectionBoxClosed, this, [this] { m_sounds->playBox(); });
 
     m_activities = new ActivitiesWidget(m_db, this);
     connect(m_activities, &ActivitiesWidget::backRequested, this, [this] { showOverlay(Overlay::None); });

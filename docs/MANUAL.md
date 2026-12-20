@@ -194,3 +194,9 @@ Es una beta: si algo no anda o se te ocurre una mejora, [abrí un issue](https:/
 ## Concentración y distracciones (beta 56)
 - **Concentración** (Estadísticas › vista avanzada): mide qué tan seguido y cuánto pausás un pomodoro. Menos pausas y más cortas = más puntaje (0–100). Click en la tarjeta: cantidad de pausas, duración promedio y más larga, y en qué parte del pomodoro pausás (principio, mitad o final). También está en el informe completo y en los CSV.
 - **Distracciones** (Ajustes › Cronómetro › Distracciones): elegís cuánto tiempo no te vuelve a avisar «Es importante» (10 min por defecto). En el cartel rojo, «Volver al pomodoro» además minimiza la ventana que te distrajo.
+
+## Colección (beta 60)
+En Estadísticas, la pestaña **Colección** junta todos tus pomodoros en cajas de cartón de 10 horas. Cada pomodoro se ve con su tamaño (según los minutos) y el color de su actividad. Las cajas llenas van al estante de la derecha.
+
+- **Reproducir:** vuelve a armar todo desde el primer pomodoro. Cuando una caja llega a 10 h se cierra con un sonido y se va al estante. *Detener* corta; *Saltar al final* muestra el resultado.
+- El filtro de actividad de arriba también aplica.

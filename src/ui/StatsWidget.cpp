@@ -2,6 +2,7 @@
 #include "core/Routine.h"
 #include "core/Kinds.h"
 #include "ui/DetailCard.h"
+#include "ui/CollectionView.h"
 #include "ui/EvolutionView.h"
 #include "core/FolderTree.h"
 #include "core/DayClock.h"
@@ -1581,12 +1582,12 @@ StatsWidget::StatsWidget(Database* db, QWidget* parent)
     m_periodGroup = new QButtonGroup(this);
     auto* seg = new QHBoxLayout;
     seg->setSpacing(0);
-    const QString names[] = {QStringLiteral("Día"), QStringLiteral("Semana"), QStringLiteral("Mes"), QStringLiteral("Año"), QStringLiteral("Evolución")};
-    for (int i = 0; i < 5; ++i) {
+    const QString names[] = {QStringLiteral("Día"), QStringLiteral("Semana"), QStringLiteral("Mes"), QStringLiteral("Año"), QStringLiteral("Evolución"), QStringLiteral("Colección")};
+    for (int i = 0; i < 6; ++i) {
         auto* b = new QPushButton(names[i], this);
         b->setCheckable(true);
         b->setMinimumWidth(b->fontMetrics().horizontalAdvance(names[i]) + 26);
-        b->setProperty("segment", i == 0 ? "first" : (i == 4 ? "last" : "mid"));
+        b->setProperty("segment", i == 0 ? "first" : (i == 5 ? "last" : "mid"));
         m_periodGroup->addButton(b, i);
         seg->addWidget(b);
     }
@@ -1710,6 +1711,10 @@ StatsWidget::StatsWidget(Database* db, QWidget* parent)
     m_evoScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_evoScroll->hide();
     lay->addWidget(m_evoScroll, 1);
+    m_collection = new CollectionView(this);
+    m_collection->hide();
+    lay->addWidget(m_collection, 1);
+    connect(m_collection, &CollectionView::boxClosed, this, &StatsWidget::collectionBoxClosed);
 }
 
 void StatsWidget::resetToToday()
@@ -1724,7 +1729,7 @@ QDate StatsWidget::periodStart() const
     case Period::Week:  return fmt::mondayOf(m_anchor);
     case Period::Month: return rolling() ? m_anchor.addDays(-(rollDays() - 1)) : QDate(m_anchor.year(), m_anchor.month(), 1);
     case Period::Year:  return QDate(m_anchor.year(), 1, 1);
-    case Period::Evolution: return m_anchor;
+    case Period::Evolution: case Period::Collection: return m_anchor;
     }
     return m_anchor;
 }
@@ -1736,7 +1741,7 @@ QDate StatsWidget::periodEnd() const
     case Period::Week:  return fmt::mondayOf(m_anchor).addDays(6);
     case Period::Month: return rolling() ? m_anchor : QDate(m_anchor.year(), m_anchor.month(), m_anchor.daysInMonth());
     case Period::Year:  return QDate(m_anchor.year(), 12, 31);
-    case Period::Evolution: return m_anchor;
+    case Period::Evolution: case Period::Collection: return m_anchor;
     }
     return m_anchor;
 }
@@ -1755,6 +1760,7 @@ QString StatsWidget::periodLabel() const
         return fmt::monthYear(m_anchor);
     case Period::Year:  return QString::number(m_anchor.year());
     case Period::Evolution: return QStringLiteral("Evolución");
+    case Period::Collection: return QStringLiteral("Colección");
     }
     return {};
 }
@@ -1766,7 +1772,7 @@ void StatsWidget::shift(int dir)
     case Period::Week:  m_anchor = m_anchor.addDays(7 * dir); break;
     case Period::Month: m_anchor = rolling() ? m_anchor.addDays(rollDays() * dir) : m_anchor.addMonths(dir); break;
     case Period::Year:  m_anchor = m_anchor.addYears(dir); break;
-    case Period::Evolution: return;
+    case Period::Evolution: case Period::Collection: return;
     }
     refresh();
 }
@@ -1865,10 +1871,19 @@ void StatsWidget::refresh()
     m_periodGroup->button(int(Period::Evolution))->setVisible(advanced);   // la Evolución es de la vista avanzada
     if (!advanced && m_period == Period::Evolution) { m_period = Period::Week; m_periodGroup->button(int(m_period))->setChecked(true); m_label->setText(periodLabel()); }
     const bool evo = m_period == Period::Evolution;
-    m_scroll->setVisible(!evo);
+    const bool col = m_period == Period::Collection;
+    m_scroll->setVisible(!evo && !col);
     m_evoScroll->setVisible(evo);
-    m_prev->setVisible(!evo);
-    m_next->setVisible(!evo);
+    m_collection->setVisible(col);
+    m_prev->setVisible(!evo && !col);
+    m_next->setVisible(!evo && !col);
+    if (col) {
+        QSet<qint64> sub;
+        if (filterId) sub = tree.subtree(filterId);
+        m_label->setText(QStringLiteral("Todo el historial"));
+        m_collection->reload(m_db, filterId ? &sub : nullptr);
+        return;
+    }
     if (evo) {
         QSet<qint64> sub;
         if (filterId) sub = tree.subtree(filterId);

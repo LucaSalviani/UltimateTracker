@@ -32,6 +32,7 @@ public:
 
     void playChime();
     void playAchievement();   // M8: logro (objetivo, hito)
+    void playBox();           // beta 60: caja de 10 h cerrada (pestaña Colección)
     void startAlarm();
     void stopAlarm();
     bool alarmActive() const { return (m_alarm && m_alarm->isPlaying()) || m_ramp.isActive(); }
@@ -54,7 +55,7 @@ private:
     void log(const QString& line) const;
     std::unique_ptr<QSoundEffect> make(const QString& file);
 
-    std::unique_ptr<QSoundEffect> m_chime, m_achievement, m_alarm, m_preview;
+    std::unique_ptr<QSoundEffect> m_chime, m_achievement, m_alarm, m_preview, m_box;
     QMediaDevices m_devices;
     QByteArray    m_deviceId;
     qint64        m_lastUse = 0;

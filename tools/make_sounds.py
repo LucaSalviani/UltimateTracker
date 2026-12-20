@@ -112,7 +112,28 @@ def alarm_bells():     # ding-ding de campanitas
         tone(out, 1318.5, t0, 0.9, 4.0, partials=((1, 1.0), (2.76, 0.35), (5.4, 0.12)))
     write("alarm_bells.wav", out)
 
+def box_close():       # beta 60: caja de 10 h completa: golpe de cartón, cinta y destello
+    import random
+    random.seed(11)
+    out = [0.0] * int(RATE * 1.9)
+    # golpe sordo (cartón): ruido filtrado + caída de tono grave
+    lp = 0.0
+    for i in range(int(RATE * 0.22)):
+        t = i / RATE
+        lp += 0.12 * (random.uniform(-1, 1) - lp)
+        env = min(1.0, t / 0.002) * math.exp(-t * 22)
+        out[i] += env * (lp * 2.2 + 0.9 * math.sin(2 * math.pi * (95 - 40 * t) * t))
+    # cinta que se pega: chirrido corto
+    for i in range(int(RATE * 0.16)):
+        t = i / RATE
+        env = min(1.0, t / 0.01) * math.exp(-t * 14)
+        out[int(RATE * 0.12) + i] += 0.10 * env * random.uniform(-1, 1)
+    # destello: arpegio mayor brillante
+    for f, t0 in ((784.0, 0.30), (987.77, 0.38), (1174.66, 0.46), (1568.0, 0.54), (1975.5, 0.62)):
+        tone(out, f, t0, 1.2, 3.4, amp=0.55, partials=((1, 1.0), (2, 0.25), (3.01, 0.08)), attack=0.003)
+    write("box_close.wav", out)
+
 if __name__ == "__main__":
     chime(); alarm()
-    chime_soft(); chime_bell(); chime_wood(); chime_digital(); achievement_soft(); alarm_soft(); alarm_bells()
+    chime_soft(); chime_bell(); chime_wood(); chime_digital(); achievement_soft(); alarm_soft(); alarm_bells(); box_close()
     print("ok ->", OUT)

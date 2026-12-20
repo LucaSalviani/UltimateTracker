@@ -49,6 +49,7 @@ qt_add_executable(UltimateTracker WIN32
     src/ui/MoodBar.h           src/ui/MoodBar.cpp
     src/ui/NotePad.h           src/ui/NotePad.cpp
     src/ui/EvolutionView.h     src/ui/EvolutionView.cpp
+    src/ui/CollectionView.h    src/ui/CollectionView.cpp
     src/ui/Sounds.h            src/ui/Sounds.cpp
     src/ui/GridWidget.h        src/ui/GridWidget.cpp
     src/ui/RoutineDialog.h     src/ui/RoutineDialog.cpp
@@ -88,6 +89,7 @@ qt_add_resources(UltimateTracker "assets"
         resources/sounds/chime_digital.wav
         resources/sounds/alarm_soft.wav
         resources/sounds/alarm_bells.wav
+        resources/sounds/box_close.wav
 )
 target_link_libraries(UltimateTracker PRIVATE constancia_core Qt6::Widgets Qt6::Multimedia Qt6::Network)
 if(WIN32)
